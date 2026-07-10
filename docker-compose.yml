@@ -1,0 +1,77 @@
+services:
+  # PostgreSQL
+  postgres:
+    image: postgres:16-alpine
+    container_name: ipcards-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ipcards
+      POSTGRES_USER: ipcards_user
+      POSTGRES_PASSWORD: ipcards_secure_password_2026
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    networks:
+      - ipcards-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ipcards_user -d ipcards"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Backend
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: ipcards-backend
+    restart: unless-stopped
+    environment:
+      PORT: 3001
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_NAME: ipcards
+      DB_USER: ipcards_user
+      DB_PASSWORD: ipcards_secure_password_2026
+      JWT_SECRET: your-super-secret-jwt-key-change-in-production
+      NODE_ENV: development
+    ports:
+      - "3001:3001"
+    volumes:
+      - ./backend/src:/app/src
+      - ./backend/package.json:/app/package.json
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - ipcards-network
+    command: npm run dev
+
+  # Frontend
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: ipcards-frontend
+    restart: unless-stopped
+    environment:
+      VITE_API_URL: http://localhost:3001
+    ports:
+      - "5173:5173"
+    volumes:
+      - ./frontend/src:/app/src
+      - ./frontend/package.json:/app/package.json
+      - ./frontend/vite.config.js:/app/vite.config.js
+    depends_on:
+      - backend
+    networks:
+      - ipcards-network
+    command: npm run dev
+
+networks:
+  ipcards-network:
+    driver: bridge
+
+volumes:
+  postgres_data:

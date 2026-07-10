@@ -1,7 +1,7 @@
 {
   "name": "ipcards-backend",
   "version": "1.0.0",
-  "description": "Backend for IPcards service",
+  "description": "",
   "main": "src/app.js",
   "type": "module",
   "scripts": {
@@ -16,7 +16,6 @@
   "keywords": [],
   "author": "",
   "license": "ISC",
-  "description": "",
   "dependencies": {
     "@fastify/cors": "^11.2.0",
     "@fastify/jwt": "^10.1.0",
@@ -30,6 +29,7 @@
     "zod": "^4.4.3"
   },
   "devDependencies": {
+    "@eslint/js": "^10.0.1",
     "drizzle-kit": "^0.31.10",
     "eslint": "^10.6.0",
     "nodemon": "^3.1.14",

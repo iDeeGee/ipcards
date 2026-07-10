@@ -40,7 +40,7 @@ const start = async () => {
   try {
     await initPlugins();
 
-    const port = Number(process.env.PORT) || 3000;
+    const port = Number(process.env.PORT) || 3001;
     const host = '0.0.0.0'; 
 
     await fastify.listen({ port, host });
