@@ -3,10 +3,14 @@ import cors from '@fastify/cors';
 import jwt from '@fastify/jwt';
 import dotenv from 'dotenv';
 import { testConnection } from './config/database.js';
+//routes
 import authRoutes from './routes/authRoutes.js';
 import userRoutes from './routes/userRoutes.js';
 import cardRoutes from './routes/cardRoutes.js';
+import tagRoutes from './routes/tagRoutes.js'; 
+import subnetRoutes from './routes/subnetRoutes.js';
 
+// conf
 dotenv.config();
 
 const fastify = Fastify({
@@ -18,7 +22,7 @@ async function initPlugins() {
     origin: ['http://localhost:5173', 'http://172.16.20.71:5173', 'http://172.16.20.72:5173'],
     credentials: true,
   });
-
+  
   // JWT
   await fastify.register(jwt, {
     secret: process.env.JWT_SECRET || 'default-secret-change-me',
@@ -26,10 +30,12 @@ async function initPlugins() {
 }
 
 // routes
-async function initRoutes() {  
-  await fastify.register(authRoutes, { prefix: '/api/auth' });  
+async function initRoutes() {
+  await fastify.register(authRoutes, { prefix: '/api/auth' });
   await fastify.register(userRoutes, { prefix: '/api/users' });
   await fastify.register(cardRoutes, { prefix: '/api/cards' });
+  await fastify.register(tagRoutes, { prefix: '/api/tags' });
+  await fastify.register(subnetRoutes, { prefix: '/api/subnets' });
 }
 
 // main route
@@ -41,7 +47,7 @@ fastify.get('/', async (request, reply) => {
   };
 });
 
-// health check docker
+// health check in docker
 fastify.get('/health', async (request, reply) => {
   return { status: 'ok' };
 });
@@ -49,18 +55,17 @@ fastify.get('/health', async (request, reply) => {
 // run server
 const start = async () => {
   try {
-    // check connection db
+    // check db
     const dbConnected = await testConnection();
     if (!dbConnected) {
       throw new Error('Database connection failed');
     }
-
+    
     await initPlugins();
     await initRoutes();
-
+    
     const port = Number(process.env.PORT) || 3001;
-    const host = '0.0.0.0'; 
-
+    const host = '0.0.0.0';
     await fastify.listen({ port, host });
     fastify.log.info(`Server started on http://${host}:${port}`);
   } catch (err) {
