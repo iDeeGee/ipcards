@@ -5,6 +5,7 @@ import dotenv from 'dotenv';
 import { testConnection } from './config/database.js';
 import authRoutes from './routes/authRoutes.js';
 import userRoutes from './routes/userRoutes.js';
+import cardRoutes from './routes/cardRoutes.js';
 
 dotenv.config();
 
@@ -28,6 +29,7 @@ async function initPlugins() {
 async function initRoutes() {  
   await fastify.register(authRoutes, { prefix: '/api/auth' });  
   await fastify.register(userRoutes, { prefix: '/api/users' });
+  await fastify.register(cardRoutes, { prefix: '/api/cards' });
 }
 
 // main route
