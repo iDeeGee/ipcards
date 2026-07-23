@@ -1,3 +1,5 @@
+import multipart from '@fastify/multipart';
+import templateRoutes from './routes/templateRoutes.js';
 import Fastify from 'fastify';
 import cors from '@fastify/cors';
 import jwt from '@fastify/jwt';
@@ -27,6 +29,12 @@ async function initPlugins() {
   await fastify.register(jwt, {
     secret: process.env.JWT_SECRET || 'default-secret-change-me',
   });
+
+  await fastify.register(multipart, { 
+    limits: {
+      fileSize: 10 * 1024 * 1024 // 10 MB fileSizeLimit
+    }
+  });
 }
 
 // routes
@@ -36,6 +44,7 @@ async function initRoutes() {
   await fastify.register(cardRoutes, { prefix: '/api/cards' });
   await fastify.register(tagRoutes, { prefix: '/api/tags' });
   await fastify.register(subnetRoutes, { prefix: '/api/subnets' });
+  await fastify.register(templateRoutes, { prefix: '/api/templates' });
 }
 
 // main route
