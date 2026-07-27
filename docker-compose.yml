@@ -41,6 +41,7 @@ services:
     volumes:
       - ./backend/src:/app/src
       - ./backend/package.json:/app/package.json
+      - ./backups:/app/backups
     depends_on:
       postgres:
         condition: service_healthy

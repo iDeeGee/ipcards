@@ -6,12 +6,14 @@ import cors from '@fastify/cors';
 import jwt from '@fastify/jwt';
 import dotenv from 'dotenv';
 import { testConnection } from './config/database.js';
+import { startAutoBackup } from './services/backupService.js';
 //routes
 import authRoutes from './routes/authRoutes.js';
 import userRoutes from './routes/userRoutes.js';
 import cardRoutes from './routes/cardRoutes.js';
 import tagRoutes from './routes/tagRoutes.js'; 
 import subnetRoutes from './routes/subnetRoutes.js';
+import backupRoutes from './routes/backupRoutes.js';
 
 // conf
 dotenv.config();
@@ -47,6 +49,7 @@ async function initRoutes() {
   await fastify.register(subnetRoutes, { prefix: '/api/subnets' });
   await fastify.register(templateRoutes, { prefix: '/api/templates' });
   await fastify.register(auditRoutes, { prefix: '/api/audit-logs' });
+  await fastify.register(backupRoutes, { prefix: '/api/backups' });
 }
 
 // main route
@@ -75,6 +78,8 @@ const start = async () => {
     await initPlugins();
     await initRoutes();
     
+    startAutoBackup();
+
     const port = Number(process.env.PORT) || 3001;
     const host = '0.0.0.0';
     await fastify.listen({ port, host });
