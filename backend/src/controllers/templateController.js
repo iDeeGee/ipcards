@@ -7,7 +7,7 @@ export async function getCsvTemplate(request, reply) {
   return '\uFEFF' + csv;
 }
 
-// GET /api/templates/json - Шаблон JSON
+// GET /api/templates/json
 export async function getJsonTemplate(request, reply) {
   const json = JSON.stringify([
     {

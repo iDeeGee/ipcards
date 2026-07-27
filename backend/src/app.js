@@ -1,3 +1,4 @@
+import auditRoutes from './routes/auditRoutes.js';
 import multipart from '@fastify/multipart';
 import templateRoutes from './routes/templateRoutes.js';
 import Fastify from 'fastify';
@@ -45,6 +46,7 @@ async function initRoutes() {
   await fastify.register(tagRoutes, { prefix: '/api/tags' });
   await fastify.register(subnetRoutes, { prefix: '/api/subnets' });
   await fastify.register(templateRoutes, { prefix: '/api/templates' });
+  await fastify.register(auditRoutes, { prefix: '/api/audit-logs' });
 }
 
 // main route
