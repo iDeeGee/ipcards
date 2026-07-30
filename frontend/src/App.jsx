@@ -3,9 +3,12 @@ import { ConfigProvider } from 'antd';
 import ruRU from 'antd/locale/ru_RU';
 import { AuthProvider } from './context/AuthContext';
 import ProtectedRoute from './components/common/ProtectedRoute';
+import MainLayout from './components/layout/MainLayout';
 
 import LoginPage from './pages/LoginPage';
 import HomePage from './pages/HomePage';
+import CardFormPage from './pages/CardFormPage';
+import CardDetailPage from './pages/CardDetailPage';
 
 function App() {
   return (
@@ -21,7 +24,7 @@ function App() {
       <AuthProvider>
         <BrowserRouter>
           <Routes>
-            {/* public login */}
+            {/* pub page login */}
             <Route path="/login" element={<LoginPage />} />
 
             {/* protected page */}
@@ -29,10 +32,15 @@ function App() {
               path="/"
               element={
                 <ProtectedRoute>
-                  <HomePage />
+                  <MainLayout />
                 </ProtectedRoute>
               }
-            />
+            >
+              <Route index element={<HomePage />} />
+              <Route path="cards/new" element={<CardFormPage />} />
+              <Route path="cards/:id" element={<CardDetailPage />} />
+              <Route path="cards/:id/edit" element={<CardFormPage />} />
+            </Route>
 
             {/* redirect routes */}
             <Route path="*" element={<Navigate to="/" replace />} />
