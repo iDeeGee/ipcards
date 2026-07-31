@@ -1,15 +1,5 @@
-import { Typography, Card } from 'antd';
-import MainLayout from '../components/layout/MainLayout';
-
-const { Title } = Typography;
+import CardForm from '../components/cards/CardForm';
 
 export default function CardFormPage() {
-  return (
-    <MainLayout>
-      <Card>
-        <Title level={3}>Создание/редактирование карточки</Title>
-        <p>TODO</p>
-      </Card>
-    </MainLayout>
-  );
+  return <CardForm />;
 }
