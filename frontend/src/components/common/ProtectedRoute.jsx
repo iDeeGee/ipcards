@@ -9,7 +9,7 @@ export default function ProtectedRoute({ children, adminOnly = false }) {
   if (loading) {
     return (
       <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '100vh' }}>
-        <Spin size="large" tip="Загрузка..." />
+        <Spin size="large" description="Загрузка..." />
       </div>
     );
   }

@@ -142,7 +142,7 @@ export default function BackupsPage() {
 
   return (
     <>
-      <Space direction="vertical" size="middle" style={{ width: '100%' }}>
+      <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
         <Card>
           <Space justify="space-between" style={{ width: '100%', display: 'flex' }}>
             <Title level={3} style={{ margin: 0 }}>
@@ -165,7 +165,7 @@ export default function BackupsPage() {
         </Card>
 
         <Alert
-          message="Автоматическое резервное копирование"
+          title="Автоматическое резервное копирование"
           description="Бэкапы создаются автоматически каждый день в 02:00. Хранятся последние 10 бэкапов, старые удаляются автоматически."
           type="success"
           showIcon

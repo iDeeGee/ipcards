@@ -5,7 +5,7 @@ import path from 'path';
 import cron from 'node-cron';
 
 const execAsync = promisify(exec);
-const BACKUP_DIR = '/app/backups';
+const BACKUP_DIR = path.join(process.cwd(), 'backups');
 
 // dir backup garant life
 export async function ensureBackupDir() {

@@ -4,7 +4,7 @@ import { db } from '../config/database.js';
 import { createReadStream, promises as fs } from 'fs';
 import path from 'path';
 
-const BACKUP_DIR = '/app/backups';
+const BACKUP_DIR = path.join(process.cwd(), 'backups');
 
 
 // POST /api/backups - manual create backup
