@@ -9,6 +9,13 @@ import LoginPage from './pages/LoginPage';
 import HomePage from './pages/HomePage';
 import CardFormPage from './pages/CardFormPage';
 import CardDetailPage from './pages/CardDetailPage';
+import SubnetsPage from './pages/SubnetsPage';
+
+// admins pages
+import UsersPage from './pages/admin/UsersPage';
+import TagsPage from './pages/admin/TagsPage';
+import BackupsPage from './pages/admin/BackupsPage';
+import AuditPage from './pages/admin/AuditPage';
 
 function App() {
   return (
@@ -24,10 +31,10 @@ function App() {
       <AuthProvider>
         <BrowserRouter>
           <Routes>
-            {/* pub page login */}
+            {/* Публичная страница логина */}
             <Route path="/login" element={<LoginPage />} />
 
-            {/* protected page */}
+            {/* Защищённые страницы */}
             <Route
               path="/"
               element={
@@ -40,9 +47,25 @@ function App() {
               <Route path="cards/new" element={<CardFormPage />} />
               <Route path="cards/:id" element={<CardDetailPage />} />
               <Route path="cards/:id/edit" element={<CardFormPage />} />
+              <Route path="subnets" element={<SubnetsPage />} />
             </Route>
 
-            {/* redirect routes */}
+            {/* Админские страницы */}
+            <Route
+              path="/admin"
+              element={
+                <ProtectedRoute adminOnly>
+                  <MainLayout />
+                </ProtectedRoute>
+              }
+            >
+              <Route path="users" element={<UsersPage />} />
+              <Route path="tags" element={<TagsPage />} />
+              <Route path="backups" element={<BackupsPage />} />
+              <Route path="audit" element={<AuditPage />} />
+            </Route>
+
+            {/* Редирект всех неизвестных маршрутов */}
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </BrowserRouter>
