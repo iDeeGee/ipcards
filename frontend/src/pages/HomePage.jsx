@@ -494,6 +494,16 @@ export default function HomePage() {
           dataSource={cards}
           rowKey="id"
           loading={loading}
+          locale={{
+            emptyText: (
+              <div style={{ padding: '40px 0', textAlign: 'center' }}>
+                <p>Карточки не найдены</p>
+                <Button type="primary" onClick={() => navigate('/cards/new')}>
+                  Создать первую карточку
+                </Button>
+              </div>
+            ),
+          }}
           pagination={{
             current: pagination.current,
             pageSize: pagination.pageSize,

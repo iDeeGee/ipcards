@@ -22,8 +22,11 @@
     "@fastify/jwt": "^10.1.0",
     "@fastify/multipart": "^10.0.0",
     "bcryptjs": "^3.0.3",
+    "csv-parse": "^7.0.2",
     "dotenv": "^17.4.2",
+    "drizzle-kit": "^0.31.10",
     "drizzle-orm": "^0.45.2",
+    "exceljs": "^4.4.0",
     "fastify": "^5.10.0",
     "ipaddr.js": "^2.4.0",
     "jsonwebtoken": "^9.0.3",
@@ -33,7 +36,6 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
-    "drizzle-kit": "^0.31.10",
     "eslint": "^10.6.0",
     "nodemon": "^3.1.14",
     "prettier": "^3.9.4"

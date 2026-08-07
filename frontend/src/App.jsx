@@ -4,6 +4,7 @@ import ruRU from 'antd/locale/ru_RU';
 import { AuthProvider } from './context/AuthContext';
 import ProtectedRoute from './components/common/ProtectedRoute';
 import MainLayout from './components/layout/MainLayout';
+import { useEffect } from 'react';
 
 import LoginPage from './pages/LoginPage';
 import HomePage from './pages/HomePage';
@@ -17,7 +18,12 @@ import TagsPage from './pages/admin/TagsPage';
 import BackupsPage from './pages/admin/BackupsPage';
 import AuditPage from './pages/admin/AuditPage';
 
+
 function App() {
+  useEffect(() => {
+    document.title = 'IPcards';
+  }, []);
+  
   return (
     <ConfigProvider
       locale={ruRU}
