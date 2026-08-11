@@ -8,6 +8,20 @@
       "when": 1784698838704,
       "tag": "0000_early_cloak",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1786370653714,
+      "tag": "0001_high_agent_brand",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1786423993817,
+      "tag": "0002_tired_major_mapleleaf",
+      "breakpoints": true
     }
   ]
 }

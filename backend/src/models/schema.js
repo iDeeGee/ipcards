@@ -1,19 +1,16 @@
 import { pgTable, serial, varchar, text, timestamp, boolean, integer, jsonb, pgEnum, index, uniqueIndex } from 'drizzle-orm/pg-core';
 import { relations } from 'drizzle-orm';
 
-// ============================================
-// ENUM для ролей пользователей
-// ============================================
+
+// ENUM для ролей пользователей.
 export const userRoleEnum = pgEnum('user_role', ['admin', 'user']);
 
-// ============================================
-// ENUM для типов карточек
-// ============================================
+
+// ENUM для типов карточек.
 export const cardTypeEnum = pgEnum('card_type', ['basic', 'dhcp', 'ap', 'switch', 'sip', 'crossbox']);
 
-// ============================================
-// Таблица пользователей
-// ============================================
+
+// Таблица пользователей.
 export const users = pgTable('users', {
   id: serial('id').primaryKey(),
   username: varchar('username', { length: 50 }).notNull().unique(),
@@ -27,16 +24,16 @@ export const users = pgTable('users', {
   };
 });
 
-// ============================================
-// Таблица карточек (основная)
-// ============================================
+
+// Таблица карточек.
 export const cards = pgTable('cards', {
   id: serial('id').primaryKey(),
   type: cardTypeEnum('type').notNull().default('basic'),
   ip: varchar('ip', { length: 45 }),
   mask: varchar('mask', { length: 45 }),
   mac: varchar('mac', { length: 17 }),
-  secondaryIps: jsonb('secondary_ips'), // Исправлено: убран TS синтаксис
+  secondaryIps: jsonb('secondary_ips'),
+  excludedIps: jsonb('excluded_ips'),
   dnsName: varchar('dns_name', { length: 255 }),
   department: varchar('department', { length: 100 }),
   location: varchar('location', { length: 255 }),
@@ -56,9 +53,8 @@ export const cards = pgTable('cards', {
   };
 });
 
-// ============================================
-// Таблица DHCP диапазонов
-// ============================================
+
+// Таблица DHCP диапазонов.
 export const cardDhcpRanges = pgTable('card_dhcp_ranges', {
   id: serial('id').primaryKey(),
   cardId: integer('card_id').notNull().references(() => cards.id, { onDelete: 'cascade' }),
@@ -67,9 +63,8 @@ export const cardDhcpRanges = pgTable('card_dhcp_ranges', {
   mask: varchar('mask', { length: 45 }).notNull(),
 });
 
-// ============================================
-// Таблица SSID для точек доступа
-// ============================================
+
+// Таблица SSID для точек доступа.
 export const cardApSsids = pgTable('card_ap_ssids', {
   id: serial('id').primaryKey(),
   cardId: integer('card_id').notNull().references(() => cards.id, { onDelete: 'cascade' }),
@@ -80,9 +75,8 @@ export const cardApSsids = pgTable('card_ap_ssids', {
   vlan: integer('vlan'),
 });
 
-// ============================================
-// Таблица портов для коммутаторов/кросс-боксов
-// ============================================
+
+// Таблица портов для коммутаторов/кросс-боксов.
 export const cardPorts = pgTable('card_ports', {
   id: serial('id').primaryKey(),
   cardId: integer('card_id').notNull().references(() => cards.id, { onDelete: 'cascade' }),
@@ -93,27 +87,24 @@ export const cardPorts = pgTable('card_ports', {
   linkedCardId: integer('linked_card_id').references(() => cards.id, { onDelete: 'set null' }),
 });
 
-// ============================================
-// Таблица SIP линий
-// ============================================
+
+// Таблица SIP линий.
 export const cardSipLines = pgTable('card_sip_lines', {
   id: serial('id').primaryKey(),
   cardId: integer('card_id').notNull().references(() => cards.id, { onDelete: 'cascade' }),
   linesCount: integer('lines_count').notNull(),
 });
 
-// ============================================
-// Таблица тегов
-// ============================================
+
+// Таблица тегов.
 export const tags = pgTable('tags', {
   id: serial('id').primaryKey(),
   name: varchar('name', { length: 100 }).notNull().unique(),
   createdAt: timestamp('created_at').defaultNow().notNull(),
 });
 
-// ============================================
-// Таблица связи карточек и тегов (many-to-many)
-// ============================================
+
+// Таблица связи карточек и тегов.
 export const cardTags = pgTable('card_tags', {
   cardId: integer('card_id').notNull().references(() => cards.id, { onDelete: 'cascade' }),
   tagId: integer('tag_id').notNull().references(() => tags.id, { onDelete: 'cascade' }),
@@ -123,9 +114,7 @@ export const cardTags = pgTable('card_tags', {
   };
 });
 
-// ============================================
-// Таблица аудита действий
-// ============================================
+// Таблица аудита действий.
 export const auditLogs = pgTable('audit_logs', {
   id: serial('id').primaryKey(),
   userId: integer('user_id').references(() => users.id, { onDelete: 'set null' }),
@@ -143,14 +132,12 @@ export const auditLogs = pgTable('audit_logs', {
   };
 });
 
-// ============================================
-// Таблица истории изменений карточек
-// ============================================
+// Таблица истории изменений карточек.
 export const cardHistory = pgTable('card_history', {
   id: serial('id').primaryKey(),
   cardId: integer('card_id').notNull().references(() => cards.id, { onDelete: 'cascade' }),
   userId: integer('user_id').references(() => users.id, { onDelete: 'set null' }),
-  changedFields: jsonb('changed_fields'), // Исправлено: убран TS синтаксис
+  changedFields: jsonb('changed_fields'),
   oldValues: jsonb('old_values'),
   newValues: jsonb('new_values'),
   createdAt: timestamp('created_at').defaultNow().notNull(),
@@ -161,10 +148,7 @@ export const cardHistory = pgTable('card_history', {
   };
 });
 
-// ============================================
-// Отношения (relations) для Drizzle
-// ============================================
-
+// Отношения Drizzle.
 export const usersRelations = relations(users, ({ many }) => ({
   cards: many(cards),
 }));
