@@ -1,6 +1,5 @@
 import { Form, Input, InputNumber, Row, Col, Divider, Typography } from 'antd';
 import { validateIPv4 } from '../../../utils/validators';
-
 const { Text } = Typography;
 
 export default function DhcpFields() {
@@ -23,7 +22,6 @@ export default function DhcpFields() {
             <Input placeholder="192.168.1.100" style={{ fontFamily: 'monospace' }} />
           </Form.Item>
         </Col>
-
         <Col xs={24} sm={12} md={8}>
           <Form.Item
             name="dhcpRangeEnd"
@@ -36,7 +34,6 @@ export default function DhcpFields() {
             <Input placeholder="192.168.1.200" style={{ fontFamily: 'monospace' }} />
           </Form.Item>
         </Col>
-
         <Col xs={24} sm={12} md={8}>
           <Form.Item
             name="dhcpSubnetMask"
@@ -58,13 +55,11 @@ export default function DhcpFields() {
             <Input placeholder="192.168.1.1" style={{ fontFamily: 'monospace' }} />
           </Form.Item>
         </Col>
-
         <Col xs={24} sm={12} md={8}>
           <Form.Item name="dhcpDns" label="DNS-сервер">
             <Input placeholder="8.8.8.8" style={{ fontFamily: 'monospace' }} />
           </Form.Item>
         </Col>
-
         <Col xs={24} sm={12} md={8}>
           <Form.Item name="dhcpLeaseTime" label="Время аренды (сек)">
             <InputNumber
@@ -77,6 +72,23 @@ export default function DhcpFields() {
           </Form.Item>
         </Col>
       </Row>
+
+      {/* ДОБАВЛЕНО: Исключённые IP */}
+      <Divider orientation="left" plain>
+        <Text type="secondary">Исключённые IP-адреса</Text>
+      </Divider>
+
+      <Form.Item
+        name="excludedIps"
+        label="IP-адреса, которые НЕ должны считаться свободными"
+        extra="Например: шлюз, DNS-сервер, серверы. Введите через запятую: 192.168.1.1, 192.168.1.2"
+      >
+        <Input.TextArea
+          rows={2}
+          placeholder="192.168.1.1, 192.168.1.2, 192.168.1.3"
+          style={{ fontFamily: 'monospace' }}
+        />
+      </Form.Item>
     </>
   );
 }

@@ -64,15 +64,19 @@ export default function CardForm() {
       setInitialData(card);
       setCardType(card.type);
 
-      
       const formData = {
         ...card,
         tagIds: card.tags?.map((t) => t.id) || [],
       };
 
-      
+      // Для switch и crossbox — парсим ports
       if ((card.type === 'switch' || card.type === 'crossbox') && card.ports) {
         formData.ports = typeof card.ports === 'string' ? JSON.parse(card.ports) : card.ports;
+      }
+
+      // ДОБАВЛЕНО: Преобразуем excludedIps из массива в строку
+      if (card.excludedIps && Array.isArray(card.excludedIps)) {
+        formData.excludedIps = card.excludedIps.join(', ');
       }
 
       form.setFieldsValue(formData);
@@ -91,21 +95,28 @@ export default function CardForm() {
   const handleSubmit = async (values) => {
     setSaving(true);
     try {
-      
       const payload = { ...values };
-      
+
       const tagIds = payload.tagIds;
       delete payload.tagIds;
-      
       if (tagIds && tagIds.length > 0) {
         payload.tags = tagIds;
       }
-      
-      if ((payload.type === 'switch' || payload.type === 'crossbox') && payload.ports) {
-        
+
+      // ДОБАВЛЕНО: Преобразуем excludedIps из строки в массив
+      if (payload.excludedIps && typeof payload.excludedIps === 'string') {
+        payload.excludedIps = payload.excludedIps
+          .split(',')
+          .map(ip => ip.trim())
+          .filter(ip => ip.length > 0);
       }
 
-      // del undefined
+      // Для switch/crossbox — ports как массив
+      if ((payload.type === 'switch' || payload.type === 'crossbox') && payload.ports) {
+        // Оставляем как массив
+      }
+
+      // Убираем undefined-значения
       Object.keys(payload).forEach((key) => {
         if (payload[key] === undefined) delete payload[key];
       });
@@ -119,7 +130,6 @@ export default function CardForm() {
         navigate(`/cards/${newCard.id}`);
         return;
       }
-
       navigate(`/cards/${id}`);
     } catch (err) {
       const errorMsg = err.response?.data?.message || 'Ошибка сохранения';

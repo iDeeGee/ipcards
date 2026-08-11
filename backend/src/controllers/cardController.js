@@ -49,6 +49,7 @@ export async function createCard(request, reply) {
         mask: data.mask || null,
         mac: data.mac || null,
         secondaryIps: data.secondaryIps || null,
+        excludedIps: data.excludedIps || null,
         dnsName: data.dnsName || null,
         department: data.department || null,
         location: data.location || null,
@@ -368,7 +369,7 @@ export async function updateCard(request, reply) {
       });
     }
     
-    // Проверка на дубликат IP (если IP изменился)
+    // Проверка на дубликат IP
     if (data.ip && data.ip !== existingCard.ip) {
       const { isDuplicate, existingCardId } = await checkIpDuplicate(data.ip, Number(id));
       if (isDuplicate) {
