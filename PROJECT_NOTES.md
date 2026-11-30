@@ -3,6 +3,10 @@
 > Файл для экономии контекста. Обновлять при значимых изменениях.
 > Репозиторий: `/home/adming/projects/ipcards` (git remote: https://github.com/iDeeGee/ipcards.git, ветка `master`).
 
+**Итог (30.11.2026):** все пункты TODO выполнены, коммиты `955d166` (заметки)
+и `3fa53fc` (реализация) запушены в `origin/master`. Прод пересобран и работает на `:9988`,
+проверены API, PDF и страница инструкции. Временный контейнер `ipcards-backend-test` удалён.
+
 ---
 
 ## 1. Что это
@@ -187,15 +191,15 @@ TODO.md                      список задач от заказчика (в
 ## 10. Полезные команды
 
 ```bash
-# статус и логи
-docker compose -f docker-compose.prod.yml ps
+# статус и логи (ВСЕГДА с --env-file, иначе контейнеры поднимутся с пустыми переменными)
+docker compose --env-file .env.production -f docker-compose.prod.yml ps
 docker logs --tail 100 ipcards-backend
 
 # psql
 docker exec -it ipcards-postgres psql -U ipcards_user -d ipcards
 
 # пересборка после правок
-docker compose -f docker-compose.prod.yml up -d --build backend frontend
+docker compose --env-file .env.production -f docker-compose.prod.yml up -d --build backend frontend
 
 # локальная проверка синтаксиса (без запуска)
 cd backend && npx eslint src/
