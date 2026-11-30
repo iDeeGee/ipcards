@@ -1,6 +1,6 @@
 // GET /api/templates/csv
 export async function getCsvTemplate(request, reply) {
-  const csv = 'Тип,IP,Маска,MAC,DNS Имя,Отдел,Местоположение,Комментарий,Цвет,Избранное\r\nbasic,192.168.1.10,255.255.255.0,00:1A:2B:3C:4D:5E,server-01,IT,Серверная,Основной сервер,#FF6B6B,Нет';
+  const csv = 'Тип,IP,Маска,MAC,Имя устройства,Отдел,Местоположение,Комментарий,Цвет,Избранное\r\nbasic,192.168.1.10,255.255.255.0,00:1A:2B:3C:4D:5E,server-01,IT,Серверная,Основной сервер,#FF6B6B,Нет';
   
   reply.header('Content-Type', 'text/csv; charset=utf-8');
   reply.header('Content-Disposition', 'attachment; filename="ipcards_template.csv"');  

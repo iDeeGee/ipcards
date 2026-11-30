@@ -7,7 +7,7 @@ export const userRoleEnum = pgEnum('user_role', ['admin', 'user']);
 
 
 // ENUM для типов карточек.
-export const cardTypeEnum = pgEnum('card_type', ['basic', 'dhcp', 'ap', 'switch', 'sip', 'crossbox']);
+export const cardTypeEnum = pgEnum('card_type', ['basic', 'dhcp', 'dhcp_range', 'ap', 'switch', 'sip', 'crossbox']);
 
 
 // Таблица пользователей.
@@ -39,6 +39,7 @@ export const cards = pgTable('cards', {
   location: varchar('location', { length: 255 }),
   comment: text('comment'),
   color: varchar('color', { length: 7 }),
+  customFields: jsonb('custom_fields'),
   isFavorite: boolean('is_favorite').default(false).notNull(),
   createdBy: integer('created_by').references(() => users.id, { onDelete: 'set null' }),
   createdAt: timestamp('created_at').defaultNow().notNull(),
@@ -61,6 +62,9 @@ export const cardDhcpRanges = pgTable('card_dhcp_ranges', {
   ipStart: varchar('ip_start', { length: 45 }).notNull(),
   ipEnd: varchar('ip_end', { length: 45 }).notNull(),
   mask: varchar('mask', { length: 45 }).notNull(),
+  gateway: varchar('gateway', { length: 45 }),
+  dnsServer: varchar('dns_server', { length: 255 }),
+  leaseTime: integer('lease_time'),
 });
 
 
@@ -83,6 +87,9 @@ export const cardPorts = pgTable('card_ports', {
   portNumber: integer('port_number').notNull(),
   ip: varchar('ip', { length: 45 }),
   mac: varchar('mac', { length: 17 }),
+  vlan: integer('vlan'),
+  status: varchar('status', { length: 20 }),
+  description: text('description'),
   comment: text('comment'),
   linkedCardId: integer('linked_card_id').references(() => cards.id, { onDelete: 'set null' }),
 });
@@ -92,7 +99,11 @@ export const cardPorts = pgTable('card_ports', {
 export const cardSipLines = pgTable('card_sip_lines', {
   id: serial('id').primaryKey(),
   cardId: integer('card_id').notNull().references(() => cards.id, { onDelete: 'cascade' }),
-  linesCount: integer('lines_count').notNull(),
+  linesCount: integer('lines_count').default(1),
+  sipServer: varchar('sip_server', { length: 255 }),
+  sipPort: integer('sip_port').default(5060),
+  extension: varchar('extension', { length: 50 }),
+  registrationStatus: varchar('registration_status', { length: 30 }).default('registered'),
 });
 
 
@@ -147,6 +158,14 @@ export const cardHistory = pgTable('card_history', {
     createdAtIdx: index('card_history_created_at_idx').on(table.createdAt),
   };
 });
+
+// Настройки приложения (ключ-значение).
+export const settings = pgTable('settings', {
+  key: varchar('key', { length: 100 }).primaryKey(),
+  value: jsonb('value').notNull(),
+  updatedAt: timestamp('updated_at').defaultNow().notNull(),
+});
+
 
 // Отношения Drizzle.
 export const usersRelations = relations(users, ({ many }) => ({

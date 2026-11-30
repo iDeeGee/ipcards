@@ -27,12 +27,12 @@ export const cardService = {
   },
 
   copy: async (id) => {
-    const { data } = await api.post(`/cards/${id}/copy`);
+    const { data } = await api.post(`/cards/${id}/copy`, {});
     return data;
   },
 
   toggleFavorite: async (id) => {
-    const { data } = await api.post(`/cards/${id}/favorite`);
+    const { data } = await api.post(`/cards/${id}/favorite`, {});
     return data;
   },
 

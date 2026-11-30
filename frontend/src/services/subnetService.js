@@ -10,4 +10,9 @@ export const subnetService = {
     const { data } = await api.get(`/subnets/${network}/${prefix}/free-ips`);
     return data;
   },
+
+  getOccupiedIps: async (network, prefix) => {
+    const { data } = await api.get(`/subnets/${network}/${prefix}/occupied-ips`);
+    return data;
+  },
 };

@@ -1,7 +1,8 @@
 import { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   Card, Table, Typography, Space, Tag, Button, Modal,
-  List, Alert, Spin, Empty, Tooltip, Row, Col, Statistic
+  Alert, Spin, Empty, Row, Col, Statistic
 } from 'antd';
 import {
   ReloadOutlined, ClusterOutlined, CheckCircleOutlined,
@@ -11,16 +12,29 @@ import { subnetService } from '../services/subnetService';
 
 const { Title, Text } = Typography;
 
-export default function SubnetsPage() {
-  const [subnets, setSubnets] = useState([]);
-  const [loading, setLoading] = useState(false);
-  const [freeIpsModal, setFreeIpsModal] = useState({
+const KIND_CONFIG = {
+  card: { label: 'Карточка', color: 'blue' },
+  secondary: { label: 'Доп. IP', color: 'cyan' },
+  excluded: { label: 'Исключён', color: 'default' },
+  dhcp: { label: 'DHCP-диапазон', color: 'purple' },
+};
+
+function emptyModal(mode = 'free') {
+  return {
     open: false,
+    mode,
     network: null,
     prefix: null,
     data: null,
     loading: false,
-  });
+  };
+}
+
+export default function SubnetsPage() {
+  const navigate = useNavigate();
+  const [subnets, setSubnets] = useState([]);
+  const [loading, setLoading] = useState(false);
+  const [ipModal, setIpModal] = useState(emptyModal());
 
   useEffect(() => {
     loadSubnets();
@@ -38,41 +52,29 @@ export default function SubnetsPage() {
     }
   };
 
-  const handleShowFreeIps = async (network, prefix) => {
-    setFreeIpsModal({
+  const handleShowIps = async (record, mode) => {
+    setIpModal({
       open: true,
-      network,
-      prefix,
+      mode,
+      network: record.network,
+      prefix: record.prefix,
       data: null,
       loading: true,
     });
 
     try {
-      const data = await subnetService.getFreeIps(network, prefix);
-      setFreeIpsModal((prev) => ({
-        ...prev,
-        data,
-        loading: false,
-      }));
+      const data = mode === 'free'
+        ? await subnetService.getFreeIps(record.network, record.prefix)
+        : await subnetService.getOccupiedIps(record.network, record.prefix);
+
+      setIpModal((prev) => ({ ...prev, data, loading: false }));
     } catch (err) {
       const errorMsg = err.response?.data?.message || 'Не удалось загрузить';
-      setFreeIpsModal((prev) => ({
-        ...prev,
-        data: { error: errorMsg },
-        loading: false,
-      }));
+      setIpModal((prev) => ({ ...prev, data: { error: errorMsg }, loading: false }));
     }
   };
 
-  const handleCloseModal = () => {
-    setFreeIpsModal({
-      open: false,
-      network: null,
-      prefix: null,
-      data: null,
-      loading: false,
-    });
-  };
+  const handleCloseModal = () => setIpModal(emptyModal());
 
   const columns = [
     {
@@ -88,82 +90,137 @@ export default function SubnetsPage() {
     {
       title: 'Всего IP',
       dataIndex: 'totalIps',
-      width: 120,
-      render: (total) => <Text>{total}</Text>,
+      width: 105,
+      responsive: ['sm'],
     },
     {
-      title: 'Доступно для использования',
+      title: 'Доступно',
       dataIndex: 'usableIps',
-      width: 150,
-      render: (usable) => <Text>{usable}</Text>,
+      width: 115,
+      responsive: ['sm'],
     },
     {
       title: 'Занято',
       dataIndex: 'occupiedCount',
       width: 120,
-      render: (count, record) => (
-        <Tag color={count > 0 ? 'orange' : 'green'}>
-          {count} ({Math.round((count / record.usableIps) * 100)}%)
-        </Tag>
-      ),
+      render: (count, record) => {
+        const percent = record.usableIps > 0
+          ? Math.round((count / record.usableIps) * 100)
+          : 0;
+        return (
+          <Tag color={count > 0 ? 'orange' : 'green'}>
+            {count} ({percent}%)
+          </Tag>
+        );
+      },
     },
     {
       title: 'Свободно',
       dataIndex: 'freeCount',
-      width: 120,
+      width: 110,
       render: (count) => (
-        <Tag color="green" icon={<CheckCircleOutlined />}>
-          {count}
-        </Tag>
+        <Tag color="green" icon={<CheckCircleOutlined />}>{count}</Tag>
       ),
     },
     {
       title: 'Действия',
       key: 'actions',
-      width: 180,
+      width: 250,
       render: (_, record) => (
-        <Button
-          type="link"
-          onClick={() => handleShowFreeIps(record.network, record.prefix)}
-          disabled={record.freeCount === 0}
-        >
-          Показать свободные IP
-        </Button>
+        <Space wrap size="small">
+          <Button
+            type="link"
+            size="small"
+            onClick={() => handleShowIps(record, 'free')}
+            disabled={record.freeCount === 0}
+          >
+            Свободные IP
+          </Button>
+          <Button
+            type="link"
+            size="small"
+            danger={record.occupiedCount > 0}
+            onClick={() => handleShowIps(record, 'occupied')}
+            disabled={record.occupiedCount === 0}
+          >
+            Занятые IP
+          </Button>
+        </Space>
       ),
     },
   ];
 
-  // general stat
   const totalSubnets = subnets.length;
-  const totalFreeIps = subnets.reduce((sum, s) => sum + s.freeCount, 0);
-  const totalOccupiedIps = subnets.reduce((sum, s) => sum + s.occupiedCount, 0);
+  const totalFreeIps = subnets.reduce((sum, subnet) => sum + subnet.freeCount, 0);
+  const totalOccupiedIps = subnets.reduce((sum, subnet) => sum + subnet.occupiedCount, 0);
+
+  const occupiedColumns = [
+    {
+      title: 'IP-адрес',
+      dataIndex: 'ip',
+      width: 150,
+      render: (ip) => <Text strong style={{ fontFamily: 'monospace' }}>{ip}</Text>,
+    },
+    {
+      title: 'Тип',
+      dataIndex: 'kind',
+      width: 150,
+      render: (kind) => {
+        const config = KIND_CONFIG[kind] || { label: kind, color: 'default' };
+        return <Tag color={config.color}>{config.label}</Tag>;
+      },
+    },
+    {
+      title: 'Устройство',
+      dataIndex: 'label',
+      render: (label, record) => (
+        record.cardId ? (
+          <Button
+            type="link"
+            style={{ padding: 0, height: 'auto', textAlign: 'left', whiteSpace: 'normal' }}
+            onClick={() => {
+              handleCloseModal();
+              navigate(`/cards/${record.cardId}`);
+            }}
+          >
+            {label}
+          </Button>
+        ) : label
+      ),
+    },
+    {
+      title: 'MAC',
+      dataIndex: 'mac',
+      width: 160,
+      render: (mac) => (
+        <Text style={{ fontFamily: 'monospace', fontSize: 12 }}>{mac || '—'}</Text>
+      ),
+    },
+  ];
+
+  const modalTitle = ipModal.mode === 'free'
+    ? `Свободные IP в подсети ${ipModal.network}/${ipModal.prefix}`
+    : `Занятые IP в подсети ${ipModal.network}/${ipModal.prefix}`;
 
   return (
     <>
-      <Space direction="vertical" size="middle" style={{ width: '100%' }}>
-        <Card>
-          <Space justify="space-between" style={{ width: '100%', display: 'flex' }}>
-            <Title level={3} style={{ margin: 0 }}>
-              Подсети и свободные IP
-            </Title>
-            <Button icon={<ReloadOutlined />} onClick={loadSubnets} loading={loading}>
-              Обновить
-            </Button>
-          </Space>
-        </Card>
+      <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
+        <div className="page-header">
+          <Title level={3} style={{ margin: 0 }}>
+            Подсети и IP-адреса
+          </Title>
+          <Button icon={<ReloadOutlined />} onClick={loadSubnets} loading={loading}>
+            Обновить
+          </Button>
+        </div>
 
-        {/* Общая статистика */}
-        <Row gutter={16}>
-          <Col span={8}>
+        <Row gutter={[16, 16]}>
+          <Col xs={24} sm={8}>
             <Card>
-              <Statistic
-                title="Всего подсетей"
-                value={totalSubnets}
-                prefix={<ClusterOutlined />}
-              />
+              <Statistic title="Всего подсетей" value={totalSubnets} prefix={<ClusterOutlined />} />
             </Card>
           </Col>
-          <Col span={8}>
+          <Col xs={24} sm={8}>
             <Card>
               <Statistic
                 title="Свободных IP"
@@ -173,7 +230,7 @@ export default function SubnetsPage() {
               />
             </Card>
           </Col>
-          <Col span={8}>
+          <Col xs={24} sm={8}>
             <Card>
               <Statistic
                 title="Занятых IP"
@@ -186,8 +243,8 @@ export default function SubnetsPage() {
         </Row>
 
         <Alert
-          message="Как работает подсчёт"
-          description="Подсчёт свободных IP основан на арифметике: из общей ёмкости подсети вычитаются IP, уже привязанные к карточкам. Сетевой и широковещательный адреса также исключаются."
+          title="Как работает подсчёт"
+          description="Учитываются IP-адреса карточек, дополнительные и исключённые адреса, а также все адреса из DHCP-диапазонов (типы «DHCP-сервер» и «Диапазон DHCP»). Сетевой и широковещательный адреса исключаются."
           type="info"
           showIcon
           icon={<InfoCircleOutlined />}
@@ -203,76 +260,66 @@ export default function SubnetsPage() {
               showSizeChanger: true,
               showTotal: (total) => `Всего подсетей: ${total}`,
             }}
+            scroll={{ x: 'max-content' }}
             locale={{ emptyText: 'Подсетей пока нет. Создайте карточки с IP и маской.' }}
           />
         </Card>
       </Space>
 
-      {/* Модальное окно со списком свободных IP */}
       <Modal
-        title={`Свободные IP в подсети ${freeIpsModal.network}/${freeIpsModal.prefix}`}
-        open={freeIpsModal.open}
+        title={modalTitle}
+        open={ipModal.open}
         onCancel={handleCloseModal}
         footer={[
-          <Button key="close" onClick={handleCloseModal}>
-            Закрыть
-          </Button>,
+          <Button key="close" onClick={handleCloseModal}>Закрыть</Button>,
         ]}
-        width={700}
+        width={860}
       >
-        {freeIpsModal.loading && (
-          <div style={{ textAlign: 'center', padding: 40 }}>
-            <Spin size="large" tip="Загрузка списка свободных IP..." />
+        {ipModal.loading && (
+          <div className="centered-block">
+            <Spin size="large" description="Загрузка списка IP..." />
           </div>
         )}
 
-        {!freeIpsModal.loading && freeIpsModal.data?.error && (
-          <Alert
-            message="Ошибка"
-            description={freeIpsModal.data.error}
-            type="error"
-            showIcon
-          />
+        {!ipModal.loading && ipModal.data?.error && (
+          <Alert title="Ошибка" description={ipModal.data.error} type="error" showIcon />
         )}
 
-        {!freeIpsModal.loading && freeIpsModal.data && !freeIpsModal.data.error && (
+        {!ipModal.loading && ipModal.data && !ipModal.data.error && (
           <>
-            <Space style={{ marginBottom: 16 }}>
-              <Tag color="green">
-                Всего свободных: {freeIpsModal.data.freeCount}
-              </Tag>
-              <Tag color="orange">
-                Занято: {freeIpsModal.data.occupiedCount}
-              </Tag>
+            <Space style={{ marginBottom: 16 }} wrap>
+              <Tag color="green">Свободно: {ipModal.data.freeCount ?? '—'}</Tag>
+              <Tag color="orange">Занято: {ipModal.data.occupiedCount ?? 0}</Tag>
             </Space>
 
-            {freeIpsModal.data.freeIps.length === 0 ? (
-              <Empty description="Свободных IP нет" />
+            {ipModal.mode === 'free' ? (
+              ipModal.data.freeIps?.length === 0 ? (
+                <Empty description="Свободных IP нет" />
+              ) : (
+                <div className="ip-list">
+                  <Space wrap>
+                    {ipModal.data.freeIps.map((ip) => (
+                      <Tag key={ip} color="green" className="ip-tag">{ip}</Tag>
+                    ))}
+                  </Space>
+                </div>
+              )
             ) : (
-              <div style={{
-                maxHeight: 400,
-                overflowY: 'auto',
-                border: '1px solid #f0f0f0',
-                borderRadius: 6,
-                padding: 12,
-              }}>
-                <Space wrap>
-                  {freeIpsModal.data.freeIps.map((ip) => (
-                    <Tag
-                      key={ip}
-                      color="green"
-                      style={{
-                        fontFamily: 'monospace',
-                        fontSize: 13,
-                        padding: '4px 10px',
-                        margin: 2,
-                      }}
-                    >
-                      {ip}
-                    </Tag>
-                  ))}
-                </Space>
-              </div>
+              <Table
+                columns={occupiedColumns}
+                dataSource={ipModal.data.items}
+                rowKey={(record) => `${record.ip}-${record.kind}-${record.cardId}`}
+                size="small"
+                pagination={{ pageSize: 20, showSizeChanger: false }}
+                scroll={{ x: 620 }}
+                locale={{ emptyText: 'Занятых IP нет' }}
+              />
+            )}
+
+            {ipModal.data.truncated && (
+              <Text type="secondary" style={{ display: 'block', marginTop: 12 }}>
+                Список сокращён: показаны первые 10 000 адресов.
+              </Text>
             )}
           </>
         )}

@@ -2,12 +2,14 @@ import { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Card, Table, Button, Space, Input, Select, Tag, Tooltip,
-  message, Popconfirm, Typography, Row, Col, Badge, Switch
+  message, Popconfirm, Typography, Row, Col, Switch, Popover,
+  Checkbox, Dropdown, Divider
 } from 'antd';
 import {
   PlusOutlined, SearchOutlined, StarOutlined, StarFilled,
   CopyOutlined, DeleteOutlined, EditOutlined, EyeOutlined,
-  DownloadOutlined, UploadOutlined, FilterOutlined, ReloadOutlined
+  DownloadOutlined, UploadOutlined, FilterOutlined, ReloadOutlined,
+  SettingOutlined, DownOutlined
 } from '@ant-design/icons';
 import { cardService } from '../services/cardService';
 import { tagService } from '../services/tagService';
@@ -16,10 +18,12 @@ import ImportModal from '../components/cards/ImportModal';
 const { Title, Text } = Typography;
 const { Search } = Input;
 
-// mapping type cards view
+const STORAGE_KEY = 'ipcards.cardsView.v1';
+
 const CARD_TYPE_LABELS = {
   basic: 'Базовая',
   dhcp: 'DHCP',
+  dhcp_range: 'Диапазон DHCP',
   ap: 'Точка доступа',
   switch: 'Коммутатор',
   sip: 'SIP',
@@ -29,46 +33,93 @@ const CARD_TYPE_LABELS = {
 const CARD_TYPE_COLORS = {
   basic: 'default',
   dhcp: 'blue',
+  dhcp_range: 'geekblue',
   ap: 'green',
   switch: 'purple',
   sip: 'orange',
   crossbox: 'cyan',
 };
 
+const DEFAULT_FILTERS = {
+  department: undefined,
+  location: undefined,
+  type: undefined,
+  tagIds: [],
+  favorite: false,
+};
+
+// Колонки, которыми можно управлять. Избранное и действия показываются всегда.
+const COLUMN_OPTIONS = [
+  { key: 'color', label: 'Цвет' },
+  { key: 'type', label: 'Тип' },
+  { key: 'dnsName', label: 'Имя устройства' },
+  { key: 'ip', label: 'IP-адрес' },
+  { key: 'mac', label: 'MAC-адрес' },
+  { key: 'range', label: 'Диапазон IP' },
+  { key: 'department', label: 'Отдел' },
+  { key: 'location', label: 'Местоположение' },
+  { key: 'tags', label: 'Теги' },
+  { key: 'comment', label: 'Комментарий' },
+];
+
+// По умолчанию не показываем цвет, тип и комментарий.
+const DEFAULT_VISIBLE_COLUMNS = [
+  'dnsName', 'ip', 'mac', 'range', 'department', 'location', 'tags',
+];
+
+function readSavedView() {
+  try {
+    return JSON.parse(localStorage.getItem(STORAGE_KEY)) || {};
+  } catch (err) {
+    return {};
+  }
+}
+
 export default function HomePage() {
   const navigate = useNavigate();
 
-  // data status
+  const [savedView] = useState(() => readSavedView());
+
   const [cards, setCards] = useState([]);
   const [tags, setTags] = useState([]);
   const [loading, setLoading] = useState(false);
   const [pagination, setPagination] = useState({
-    current: 1,
-    pageSize: 20,
+    current: savedView.current || 1,
+    pageSize: savedView.pageSize || 100,
     total: 0,
   });
 
-  // filter status
-  const [search, setSearch] = useState('');
+  const [search, setSearch] = useState(savedView.search || '');
   const [filters, setFilters] = useState({
-    department: undefined,
-    location: undefined,
-    type: undefined,
-    tagIds: [],
-    favorite: false,
+    ...DEFAULT_FILTERS,
+    ...(savedView.filters || {}),
   });
+  const [visibleColumns, setVisibleColumns] = useState(
+    Array.isArray(savedView.visibleColumns) ? savedView.visibleColumns : DEFAULT_VISIBLE_COLUMNS
+  );
 
-  // modal window import
   const [importModalOpen, setImportModalOpen] = useState(false);
 
-  // tag
+  // Сохраняем состояние списка между переходами и перезагрузками.
+  useEffect(() => {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({
+      current: pagination.current,
+      pageSize: pagination.pageSize,
+      filters,
+      search,
+      visibleColumns,
+    }));
+  }, [pagination.current, pagination.pageSize, filters, search, visibleColumns]);
+
   useEffect(() => {
     loadTags();
   }, []);
 
-  // load cards
   useEffect(() => {
-    loadCards();
+    const timer = setTimeout(() => {
+      loadCards();
+    }, 250);
+    return () => clearTimeout(timer);
   }, [pagination.current, pagination.pageSize, filters, search]);
 
   const loadTags = async () => {
@@ -92,7 +143,7 @@ export default function HomePage() {
       if (filters.department) params.department = filters.department;
       if (filters.location) params.location = filters.location;
       if (filters.type) params.type = filters.type;
-      if (filters.tagIds.length > 0) params.tagIds = filters.tagIds;
+      if (filters.tagIds.length > 0) params.tagIds = filters.tagIds.join(',');
       if (filters.favorite) params.favorite = 'true';
 
       const response = await cardService.getAll(params);
@@ -109,11 +160,15 @@ export default function HomePage() {
     }
   };
 
-  // action handlers
   const handleSearch = useCallback((value) => {
     setSearch(value);
     setPagination((prev) => ({ ...prev, current: 1 }));
   }, []);
+
+  const handleSearchInput = (event) => {
+    setSearch(event.target.value);
+    setPagination((prev) => ({ ...prev, current: 1 }));
+  };
 
   const handleFilterChange = (key, value) => {
     setFilters((prev) => ({ ...prev, [key]: value }));
@@ -122,13 +177,7 @@ export default function HomePage() {
 
   const handleResetFilters = () => {
     setSearch('');
-    setFilters({
-      department: undefined,
-      location: undefined,
-      type: undefined,
-      tagIds: [],
-      favorite: false,
-    });
+    setFilters({ ...DEFAULT_FILTERS });
     setPagination((prev) => ({ ...prev, current: 1 }));
   };
 
@@ -136,8 +185,8 @@ export default function HomePage() {
     try {
       await cardService.toggleFavorite(cardId);
       setCards((prev) =>
-        prev.map((c) =>
-          c.id === cardId ? { ...c, isFavorite: !c.isFavorite } : c
+        prev.map((card) =>
+          card.id === cardId ? { ...card, isFavorite: !card.isFavorite } : card
         )
       );
       message.success('Статус избранного обновлён');
@@ -170,9 +219,11 @@ export default function HomePage() {
     try {
       const params = new URLSearchParams();
       params.append('format', format);
+      if (search.trim()) params.append('search', search.trim());
       if (filters.department) params.append('department', filters.department);
       if (filters.location) params.append('location', filters.location);
       if (filters.type) params.append('type', filters.type);
+      if (filters.tagIds.length > 0) params.append('tagIds', filters.tagIds.join(','));
       if (filters.favorite) params.append('favorite', 'true');
 
       const token = localStorage.getItem('token');
@@ -186,7 +237,7 @@ export default function HomePage() {
       const url = window.URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `ipcards_export.${format === 'xlsx' ? 'xlsx' : format}`;
+      a.download = `ipcards_export.${format}`;
       document.body.appendChild(a);
       a.click();
       a.remove();
@@ -197,237 +248,274 @@ export default function HomePage() {
     }
   };
 
-  // unique filter
-  const departments = [...new Set(cards.map((c) => c.department).filter(Boolean))];
-  const locations = [...new Set(cards.map((c) => c.location).filter(Boolean))];
+  const toggleColumn = (key, checked) => {
+    setVisibleColumns((prev) => {
+      if (checked) return [...new Set([...prev, key])];
+      return prev.filter((item) => item !== key);
+    });
+  };
 
-  // columns table
-  const columns = [
-    {
-      title: '',
-      dataIndex: 'isFavorite',
-      width: 40,
-      render: (isFavorite, record) => (
-        <Tooltip title={isFavorite ? 'Убрать из избранного' : 'В избранное'}>
-          <Button
-            type="text"
-            size="small"
-            icon={
-              isFavorite ? (
-                <StarFilled style={{ color: '#faad14' }} />
-              ) : (
-                <StarOutlined />
-              )
-            }
-            onClick={() => handleToggleFavorite(record.id)}
-          />
-        </Tooltip>
-      ),
-    },
-    {
+  const departments = [...new Set(cards.map((card) => card.department).filter(Boolean))];
+  const locations = [...new Set(cards.map((card) => card.location).filter(Boolean))];
+
+  const favoriteColumn = {
+    title: '',
+    dataIndex: 'isFavorite',
+    width: 40,
+    render: (isFavorite, record) => (
+      <Tooltip title={isFavorite ? 'Убрать из избранного' : 'В избранное'}>
+        <Button
+          type="text"
+          size="small"
+          icon={isFavorite ? <StarFilled style={{ color: '#faad14' }} /> : <StarOutlined />}
+          onClick={() => handleToggleFavorite(record.id)}
+          aria-label="Избранное"
+        />
+      </Tooltip>
+    ),
+  };
+
+  const dataColumns = {
+    color: {
       title: 'Цвет',
       dataIndex: 'color',
-      width: 50,
-      render: (color) =>
+      width: 60,
+      render: (color) => (
         color ? (
-          <span
-            className="color-dot"
-            style={{ backgroundColor: color }}
-            title={color}
-          />
+          <span className="color-dot" style={{ backgroundColor: color }} title={color} />
         ) : (
           <span style={{ color: '#d9d9d9' }}>—</span>
-        ),
+        )
+      ),
     },
-    {
+    type: {
       title: 'Тип',
       dataIndex: 'type',
-      width: 120,
+      width: 140,
       render: (type) => (
         <Tag color={CARD_TYPE_COLORS[type] || 'default'}>
           {CARD_TYPE_LABELS[type] || type}
         </Tag>
       ),
     },
-    {
-      title: 'IP',
-      dataIndex: 'ip',
-      width: 140,
-      render: (ip) => (
-        <Text strong style={{ fontFamily: 'monospace' }}>
-          {ip || '—'}
-        </Text>
-      ),
-    },
-    {
-      title: 'MAC',
-      dataIndex: 'mac',
-      width: 150,
-      render: (mac) => (
-        <Text style={{ fontFamily: 'monospace', fontSize: 12 }}>
-          {mac || '—'}
-        </Text>
-      ),
-    },
-    {
-      title: 'DNS имя',
+    dnsName: {
+      title: 'Имя устройства',
       dataIndex: 'dnsName',
-      width: 180,
+      width: 190,
       ellipsis: true,
       render: (dnsName) => dnsName || '—',
     },
-    {
+    ip: {
+      title: 'IP-адрес',
+      dataIndex: 'ip',
+      width: 145,
+      render: (ip) => (
+        <Text strong style={{ fontFamily: 'monospace' }}>{ip || '—'}</Text>
+      ),
+    },
+    mac: {
+      title: 'MAC-адрес',
+      dataIndex: 'mac',
+      width: 155,
+      render: (mac) => (
+        <Text style={{ fontFamily: 'monospace', fontSize: 12 }}>{mac || '—'}</Text>
+      ),
+    },
+    range: {
+      title: 'Диапазон IP',
+      key: 'range',
+      width: 230,
+      render: (_, record) => {
+        const ranges = record.dhcpRanges || [];
+        if (ranges.length === 0) return <Text type="secondary">—</Text>;
+        return (
+          <Space orientation="vertical" size={0}>
+            {ranges.map((range) => (
+              <Text key={range.id || `${range.ipStart}-${range.ipEnd}`} style={{ fontFamily: 'monospace', fontSize: 12 }}>
+                {range.ipStart} – {range.ipEnd}
+              </Text>
+            ))}
+          </Space>
+        );
+      },
+    },
+    department: {
       title: 'Отдел',
       dataIndex: 'department',
-      width: 120,
+      width: 130,
       ellipsis: true,
       render: (department) => department || '—',
     },
-    {
+    location: {
       title: 'Местоположение',
       dataIndex: 'location',
-      width: 150,
+      width: 160,
       ellipsis: true,
       render: (location) => location || '—',
     },
-    {
+    tags: {
       title: 'Теги',
       dataIndex: 'tags',
-      width: 200,
-      render: (tags) =>
-        tags && tags.length > 0 ? (
+      width: 210,
+      render: (cardTags) =>
+        cardTags && cardTags.length > 0 ? (
           <Space size={[0, 4]} wrap>
-            {tags.map((tag) => (
-              <Tag key={tag.id} color="processing">
-                {tag.name}
-              </Tag>
+            {cardTags.map((tag) => (
+              <Tag key={tag.id} color="processing">{tag.name}</Tag>
             ))}
           </Space>
         ) : (
           <Text type="secondary">—</Text>
         ),
     },
-    {
-      title: 'Действия',
-      key: 'actions',
-      width: 180,
-      fixed: 'right',
-      render: (_, record) => (
-        <Space size="small">
-          <Tooltip title="Просмотр">
-            <Button
-              type="text"
-              size="small"
-              icon={<EyeOutlined />}
-              onClick={() => navigate(`/cards/${record.id}`)}
-            />
-          </Tooltip>
-          <Tooltip title="Редактировать">
-            <Button
-              type="text"
-              size="small"
-              icon={<EditOutlined />}
-              onClick={() => navigate(`/cards/${record.id}/edit`)}
-            />
-          </Tooltip>
-          <Tooltip title="Копировать">
-            <Button
-              type="text"
-              size="small"
-              icon={<CopyOutlined />}
-              onClick={() => handleCopy(record.id)}
-            />
-          </Tooltip>
-          <Popconfirm
-            title="Удалить карточку?"
-            description="Это действие нельзя отменить"
-            onConfirm={() => handleDelete(record.id)}
-            okText="Удалить"
-            cancelText="Отмена"
-            okButtonProps={{ danger: true }}
-          >
-            <Tooltip title="Удалить">
-              <Button
-                type="text"
-                size="small"
-                danger
-                icon={<DeleteOutlined />}
-              />
-            </Tooltip>
-          </Popconfirm>
-        </Space>
-      ),
+    comment: {
+      title: 'Комментарий',
+      dataIndex: 'comment',
+      width: 220,
+      ellipsis: true,
+      render: (comment) => comment || '—',
     },
+  };
+
+  const actionsColumn = {
+    title: 'Действия',
+    key: 'actions',
+    width: 180,
+    fixed: 'right',
+    render: (_, record) => (
+      <Space size="small">
+        <Tooltip title="Просмотр">
+          <Button
+            type="text"
+            size="small"
+            icon={<EyeOutlined />}
+            onClick={() => navigate(`/cards/${record.id}`)}
+          />
+        </Tooltip>
+        <Tooltip title="Редактировать">
+          <Button
+            type="text"
+            size="small"
+            icon={<EditOutlined />}
+            onClick={() => navigate(`/cards/${record.id}/edit`)}
+          />
+        </Tooltip>
+        <Tooltip title="Копировать">
+          <Button
+            type="text"
+            size="small"
+            icon={<CopyOutlined />}
+            onClick={() => handleCopy(record.id)}
+          />
+        </Tooltip>
+        <Popconfirm
+          title="Удалить карточку?"
+          description="Это действие нельзя отменить"
+          onConfirm={() => handleDelete(record.id)}
+          okText="Удалить"
+          cancelText="Отмена"
+          okButtonProps={{ danger: true }}
+        >
+          <Tooltip title="Удалить">
+            <Button type="text" size="small" danger icon={<DeleteOutlined />} />
+          </Tooltip>
+        </Popconfirm>
+      </Space>
+    ),
+  };
+
+  const columns = [
+    favoriteColumn,
+    ...visibleColumns.map((key) => dataColumns[key]).filter(Boolean),
+    actionsColumn,
   ];
+
+  const columnSettings = (
+    <div className="column-settings">
+      <Text strong>Отображаемые колонки</Text>
+      <Divider style={{ margin: '8px 0' }} />
+      {COLUMN_OPTIONS.map((option) => (
+        <div key={option.key} className="column-settings__item">
+          <Checkbox
+            checked={visibleColumns.includes(option.key)}
+            onChange={(event) => toggleColumn(option.key, event.target.checked)}
+          >
+            {option.label}
+          </Checkbox>
+        </div>
+      ))}
+      <Divider style={{ margin: '8px 0' }} />
+      <Button size="small" onClick={() => setVisibleColumns(DEFAULT_VISIBLE_COLUMNS)}>
+        По умолчанию
+      </Button>
+    </div>
+  );
+
+  const exportMenu = {
+    items: [
+      { key: 'xlsx', label: 'Excel (XLSX)' },
+      { key: 'pdf', label: 'PDF (таблица)' },
+      { key: 'csv', label: 'CSV' },
+      { key: 'json', label: 'JSON' },
+    ],
+    onClick: ({ key }) => handleExport(key),
+  };
 
   return (
     <>
-      <Space direction="vertical" size="middle" style={{ width: '100%' }}>
-        {/* Заголовок и основные действия */}
-        <Row justify="space-between" align="middle">
-          <Col>
-            <Title level={3} style={{ margin: 0 }}>
-              Карточки оборудования
-            </Title>
-          </Col>
-          <Col>
-            <Space>
-              <Button
-                icon={<ReloadOutlined />}
-                onClick={loadCards}
-                loading={loading}
-              >
-                Обновить
+      <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
+        <div className="page-header">
+          <Title level={3} style={{ margin: 0 }}>
+            Карточки оборудования
+          </Title>
+          <Space wrap>
+            <Button icon={<ReloadOutlined />} onClick={loadCards} loading={loading}>
+              Обновить
+            </Button>
+            <Button icon={<UploadOutlined />} onClick={() => setImportModalOpen(true)}>
+              Импорт
+            </Button>
+            <Dropdown menu={exportMenu}>
+              <Button icon={<DownloadOutlined />}>
+                Экспорт <DownOutlined />
               </Button>
-              <Button
-                icon={<UploadOutlined />}
-                onClick={() => setImportModalOpen(true)}
-              >
-                Импорт
-              </Button>
-              <Button
-                icon={<DownloadOutlined />}
-                onClick={() => handleExport('xlsx')}
-              >
-                Экспорт XLSX
-              </Button>
-              <Button
-                type="primary"
-                icon={<PlusOutlined />}
-                onClick={() => navigate('/cards/new')}
-              >
-                Создать
-              </Button>
-            </Space>
-          </Col>
-        </Row>
+            </Dropdown>
+            <Popover content={columnSettings} trigger="click" placement="bottomRight">
+              <Button icon={<SettingOutlined />}>Колонки</Button>
+            </Popover>
+            <Button
+              type="primary"
+              icon={<PlusOutlined />}
+              onClick={() => navigate('/cards/new')}
+            >
+              Создать
+            </Button>
+          </Space>
+        </div>
 
-        {/* Панель поиска и фильтров */}
         <Card size="small">
-          <Space direction="vertical" size="middle" style={{ width: '100%' }}>
-            {/* Поиск */}
+          <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
             <Search
-              placeholder="Поиск по IP, MAC, DNS, комментарию..."
+              placeholder="Поиск по IP, MAC, имени устройства, комментарию..."
               allowClear
               enterButton={<><SearchOutlined /> Найти</>}
               size="large"
               onSearch={handleSearch}
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              onChange={handleSearchInput}
             />
 
-            {/* Фильтры */}
-            <Row gutter={[16, 16]} align="middle">
+            <Row gutter={[12, 12]} align="middle">
               <Col>
                 <Text type="secondary">
                   <FilterOutlined /> Фильтры:
                 </Text>
               </Col>
-              <Col>
+              <Col xs={12} sm={8} md={4} lg={3}>
                 <Select
                   placeholder="Тип"
                   allowClear
-                  style={{ width: 160 }}
+                  style={{ width: '100%' }}
                   value={filters.type}
                   onChange={(value) => handleFilterChange('type', value)}
                   options={Object.entries(CARD_TYPE_LABELS).map(([value, label]) => ({
@@ -436,41 +524,41 @@ export default function HomePage() {
                   }))}
                 />
               </Col>
-              <Col>
+              <Col xs={12} sm={8} md={4} lg={3}>
                 <Select
                   placeholder="Отдел"
                   allowClear
                   showSearch
-                  style={{ width: 160 }}
+                  style={{ width: '100%' }}
                   value={filters.department}
                   onChange={(value) => handleFilterChange('department', value)}
-                  options={departments.map((d) => ({ value: d, label: d }))}
+                  options={departments.map((department) => ({ value: department, label: department }))}
                 />
               </Col>
-              <Col>
+              <Col xs={12} sm={8} md={4} lg={3}>
                 <Select
                   placeholder="Местоположение"
                   allowClear
                   showSearch
-                  style={{ width: 180 }}
+                  style={{ width: '100%' }}
                   value={filters.location}
                   onChange={(value) => handleFilterChange('location', value)}
-                  options={locations.map((l) => ({ value: l, label: l }))}
+                  options={locations.map((location) => ({ value: location, label: location }))}
                 />
               </Col>
-              <Col>
+              <Col xs={12} sm={8} md={5} lg={4}>
                 <Select
                   mode="multiple"
                   placeholder="Теги"
                   allowClear
-                  style={{ minWidth: 200 }}
+                  style={{ width: '100%' }}
                   value={filters.tagIds}
                   onChange={(value) => handleFilterChange('tagIds', value)}
-                  options={tags.map((t) => ({ value: t.id, label: t.name }))}
+                  options={tags.map((tag) => ({ value: tag.id, label: tag.name }))}
                   maxTagCount={2}
                 />
               </Col>
-              <Col>
+              <Col xs={12} sm={8} md={4} lg={4}>
                 <Space>
                   <Switch
                     checked={filters.favorite}
@@ -488,7 +576,6 @@ export default function HomePage() {
           </Space>
         </Card>
 
-        {/* Таблица карточек */}
         <Table
           columns={columns}
           dataSource={cards}
@@ -509,24 +596,22 @@ export default function HomePage() {
             pageSize: pagination.pageSize,
             total: pagination.total,
             showSizeChanger: true,
-            showTotal: (total, range) =>
-              `${range[0]}–${range[1]} из ${total} карточек`,
-            pageSizeOptions: ['10', '20', '50', '100'],
+            showTotal: (total, range) => `${range[0]}–${range[1]} из ${total} карточек`,
+            pageSizeOptions: ['50', '100', '200', '500'],
             onChange: (page, pageSize) => {
               setPagination((prev) => ({
                 ...prev,
                 current: page,
-                pageSize: pageSize,
+                pageSize,
               }));
             },
           }}
-          scroll={{ x: 1400 }}
+          scroll={{ x: 'max-content' }}
           size="middle"
           rowClassName={(record) => (record.isFavorite ? 'favorite-row' : '')}
         />
       </Space>
 
-      {/* Модальное окно импорта */}
       <ImportModal
         open={importModalOpen}
         onClose={() => setImportModalOpen(false)}

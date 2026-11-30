@@ -2,7 +2,7 @@ import api from './api';
 
 export const backupService = {
   create: async () => {
-    const { data } = await api.post('/backups');
+    const { data } = await api.post('/backups', {});
     return data;
   },
 
@@ -20,6 +20,23 @@ export const backupService = {
 
   delete: async (filename) => {
     const { data } = await api.delete(`/backups/${filename}`);
+    return data;
+  },
+
+  getSchedule: async () => {
+    const { data } = await api.get('/backups/schedule');
+    return data;
+  },
+
+  updateSchedule: async (schedule) => {
+    const { data } = await api.put('/backups/schedule', schedule);
+    return data;
+  },
+
+  restore: async (filename) => {
+    const { data } = await api.post(`/backups/${filename}/restore`, {}, {
+      timeout: 10 * 60 * 1000,
+    });
     return data;
   },
 };

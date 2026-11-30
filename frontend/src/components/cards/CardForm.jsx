@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
-  Form, Select, Button, Space, Card, Typography, Spin, message, Alert, Divider
+  Form, Select, Button, Space, Card, Typography, Spin, message, Alert, Divider, Row, Col, Empty
 } from 'antd';
 import { SaveOutlined, ArrowLeftOutlined } from '@ant-design/icons';
 import { cardService } from '../../services/cardService';
@@ -12,17 +12,27 @@ import ApFields from './fields/ApFields';
 import SwitchFields from './fields/SwitchFields';
 import SipFields from './fields/SipFields';
 import CrossboxFields from './fields/CrossboxFields';
+import CustomFields from './fields/CustomFields';
 
 const { Title, Text } = Typography;
 
 const CARD_TYPES = [
   { value: 'basic', label: '📋 Базовая карточка' },
   { value: 'dhcp', label: '⚙️ DHCP-сервер' },
+  { value: 'dhcp_range', label: '📦 Диапазон DHCP' },
   { value: 'ap', label: '📡 Точка доступа' },
   { value: 'switch', label: '🔌 Коммутатор' },
   { value: 'sip', label: '📞 SIP-телефон' },
   { value: 'crossbox', label: '🔗 Кросс-бокс' },
 ];
+
+const SIP_DEFAULTS = {
+  sipServer: undefined,
+  sipPort: 5060,
+  extension: undefined,
+  registrationStatus: 'registered',
+  linesCount: 1,
+};
 
 export default function CardForm() {
   const navigate = useNavigate();
@@ -36,12 +46,10 @@ export default function CardForm() {
   const [cardType, setCardType] = useState('basic');
   const [initialData, setInitialData] = useState(null);
 
-  // load tag 
   useEffect(() => {
     loadTags();
   }, []);
 
-  // load card edit
   useEffect(() => {
     if (isEdit) {
       loadCard();
@@ -66,17 +74,27 @@ export default function CardForm() {
 
       const formData = {
         ...card,
-        tagIds: card.tags?.map((t) => t.id) || [],
+        tagIds: card.tags?.map((tag) => tag.id) || [],
+        customFields: Array.isArray(card.customFields) ? card.customFields : [],
+        dhcpRanges: Array.isArray(card.dhcpRanges) ? card.dhcpRanges : [],
+        apSsids: Array.isArray(card.apSsids) ? card.apSsids : [],
+        ports: Array.isArray(card.ports)
+          ? card.ports
+          : (typeof card.ports === 'string' ? JSON.parse(card.ports) : []),
+        sipLines: {
+          ...SIP_DEFAULTS,
+          ...(card.sipLines || {}),
+          sipPort: card.sipLines?.sipPort ?? 5060,
+          registrationStatus: card.sipLines?.registrationStatus || 'registered',
+          linesCount: card.sipLines?.linesCount ?? 1,
+        },
       };
 
-      // Для switch и crossbox — парсим ports
-      if ((card.type === 'switch' || card.type === 'crossbox') && card.ports) {
-        formData.ports = typeof card.ports === 'string' ? JSON.parse(card.ports) : card.ports;
-      }
-
-      // ДОБАВЛЕНО: Преобразуем excludedIps из массива в строку
-      if (card.excludedIps && Array.isArray(card.excludedIps)) {
+      // excludedIps хранится массивом, в форме — строка через запятую.
+      if (Array.isArray(card.excludedIps)) {
         formData.excludedIps = card.excludedIps.join(', ');
+      } else if (!card.excludedIps) {
+        formData.excludedIps = '';
       }
 
       form.setFieldsValue(formData);
@@ -90,6 +108,19 @@ export default function CardForm() {
 
   const handleTypeChange = (type) => {
     setCardType(type);
+
+    if (type === 'sip') {
+      const sip = form.getFieldValue('sipLines') || {};
+      form.setFieldsValue({
+        sipLines: {
+          ...SIP_DEFAULTS,
+          ...sip,
+          sipPort: sip.sipPort || 5060,
+          registrationStatus: sip.registrationStatus || 'registered',
+          linesCount: sip.linesCount || 1,
+        },
+      });
+    }
   };
 
   const handleSubmit = async (values) => {
@@ -97,26 +128,37 @@ export default function CardForm() {
     try {
       const payload = { ...values };
 
-      const tagIds = payload.tagIds;
-      delete payload.tagIds;
-      if (tagIds && tagIds.length > 0) {
-        payload.tags = tagIds;
-      }
-
-      // ДОБАВЛЕНО: Преобразуем excludedIps из строки в массив
-      if (payload.excludedIps && typeof payload.excludedIps === 'string') {
+      // Исключённые IP: строка -> массив.
+      if (typeof payload.excludedIps === 'string') {
         payload.excludedIps = payload.excludedIps
           .split(',')
-          .map(ip => ip.trim())
-          .filter(ip => ip.length > 0);
+          .map((ip) => ip.trim())
+          .filter((ip) => ip.length > 0);
       }
 
-      // Для switch/crossbox — ports как массив
-      if ((payload.type === 'switch' || payload.type === 'crossbox') && payload.ports) {
-        // Оставляем как массив
+      // SIP: значения по умолчанию и числовые типы.
+      if (payload.type === 'sip') {
+        const sip = payload.sipLines || {};
+        payload.sipLines = {
+          ...SIP_DEFAULTS,
+          ...sip,
+          sipPort: Number(sip.sipPort) || 5060,
+          linesCount: Number(sip.linesCount) || 1,
+          registrationStatus: sip.registrationStatus || 'registered',
+        };
       }
 
-      // Убираем undefined-значения
+      // Пользовательские поля: нормализуем числа.
+      if (Array.isArray(payload.customFields)) {
+        payload.customFields = payload.customFields.map((field) => ({
+          ...field,
+          maxLength: Number(field.maxLength) || 255,
+          required: Boolean(field.required),
+          type: field.type === 'checkbox' ? 'checkbox' : 'text',
+        }));
+      }
+
+      // Убираем пустые значения верхнего уровня.
       Object.keys(payload).forEach((key) => {
         if (payload[key] === undefined) delete payload[key];
       });
@@ -124,13 +166,12 @@ export default function CardForm() {
       if (isEdit) {
         await cardService.update(id, payload);
         message.success('Карточка обновлена');
+        navigate(`/cards/${id}`);
       } else {
         const newCard = await cardService.create(payload);
         message.success('Карточка создана');
         navigate(`/cards/${newCard.id}`);
-        return;
       }
-      navigate(`/cards/${id}`);
     } catch (err) {
       const errorMsg = err.response?.data?.message || 'Ошибка сохранения';
       message.error(errorMsg);
@@ -139,11 +180,12 @@ export default function CardForm() {
     }
   };
 
-  // render spec fields 
   const renderTypeFields = () => {
     switch (cardType) {
       case 'dhcp':
-        return <DhcpFields />;
+        return <DhcpFields cardType="dhcp" />;
+      case 'dhcp_range':
+        return <DhcpFields cardType="dhcp_range" />;
       case 'ap':
         return <ApFields />;
       case 'switch':
@@ -153,43 +195,45 @@ export default function CardForm() {
       case 'crossbox':
         return <CrossboxFields />;
       default:
-        return null;
+        return (
+          <Empty
+            image={Empty.PRESENTED_IMAGE_SIMPLE}
+            description="Для базовой карточки дополнительных параметров нет"
+          />
+        );
     }
   };
 
   if (loading) {
     return (
-      <div style={{ textAlign: 'center', padding: 80 }}>
-        <Spin size="large" tip="Загрузка карточки..." />
+      <div className="centered-block">
+        <Spin size="large" description="Загрузка карточки..." />
       </div>
     );
   }
 
   return (
-    <Space direction="vertical" size="middle" style={{ width: '100%' }}>
-      {/* Заголовок */}
-      <Space>
-        <Button
-          icon={<ArrowLeftOutlined />}
-          onClick={() => navigate(-1)}
-        >
-          Назад
-        </Button>
-        <Title level={3} style={{ margin: 0 }}>
-          {isEdit ? 'Редактирование карточки' : 'Новая карточка'}
-        </Title>
-      </Space>
+    <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
+      <div className="page-header">
+        <Space wrap>
+          <Button icon={<ArrowLeftOutlined />} onClick={() => navigate(-1)}>
+            Назад
+          </Button>
+          <Title level={3} style={{ margin: 0 }}>
+            {isEdit ? 'Редактирование карточки' : 'Новая карточка'}
+          </Title>
+        </Space>
+      </div>
 
       {isEdit && initialData && (
         <Alert
-          message={`Карточка #${initialData.id}`}
+          title={`Карточка #${initialData.id}`}
           description={`Создана: ${new Date(initialData.createdAt).toLocaleString('ru-RU')} | Последнее изменение: ${new Date(initialData.updatedAt).toLocaleString('ru-RU')}`}
           type="info"
           showIcon
         />
       )}
 
-      {/* Форма */}
       <Card>
         <Form
           form={form}
@@ -198,10 +242,13 @@ export default function CardForm() {
           initialValues={{
             type: 'basic',
             ports: [],
+            dhcpRanges: [],
+            apSsids: [],
+            customFields: [],
+            sipLines: SIP_DEFAULTS,
           }}
           scrollToFirstError
         >
-          {/* Выбор типа карточки */}
           <Form.Item
             name="type"
             label="Тип карточки"
@@ -212,7 +259,7 @@ export default function CardForm() {
               options={CARD_TYPES}
               onChange={handleTypeChange}
               disabled={isEdit}
-              style={{ maxWidth: 400 }}
+              style={{ maxWidth: 420 }}
             />
           </Form.Item>
 
@@ -224,15 +271,24 @@ export default function CardForm() {
 
           <Divider />
 
-          {/* Общие поля */}
-          <BasicFields tags={tags} />
+          <Row gutter={[32, 8]} className="card-form-grid">
+            <Col xs={24} lg={12}>
+              <div className="card-form-section-title">Основные поля</div>
+              <BasicFields tags={tags} cardType={cardType} />
+            </Col>
 
-          {/* Специфичные поля по типу */}
-          {renderTypeFields()}
+            <Col xs={24} lg={12}>
+              <div className="card-form-section-title">Параметры типа карточки</div>
+              {renderTypeFields()}
+            </Col>
+          </Row>
 
-          {/* Кнопки */}
           <Divider />
-          <Space>
+
+          <CustomFields form={form} />
+
+          <Divider />
+          <Space wrap>
             <Button
               type="primary"
               htmlType="submit"
@@ -242,10 +298,7 @@ export default function CardForm() {
             >
               {isEdit ? 'Сохранить изменения' : 'Создать карточку'}
             </Button>
-            <Button
-              onClick={() => navigate(-1)}
-              size="large"
-            >
+            <Button onClick={() => navigate(-1)} size="large">
               Отмена
             </Button>
           </Space>

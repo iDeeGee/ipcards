@@ -72,6 +72,9 @@ export default function MainLayout() {
     ? [...userMenuItems, ...adminMenuItems]
     : userMenuItems;
 
+  // Для страниц карточек подсвечиваем пункт «Карточки».
+  const selectedKey = location.pathname.startsWith('/cards') ? '/' : location.pathname;
+
   const userMenuDropdown = {
     items: [
       {
@@ -89,6 +92,8 @@ export default function MainLayout() {
         collapsible
         collapsed={collapsed}
         onCollapse={setCollapsed}
+        breakpoint="lg"
+        collapsedWidth={0}
         theme="light"
         style={{
           borderRight: '1px solid #f0f0f0',
@@ -110,7 +115,7 @@ export default function MainLayout() {
 
         <Menu
           mode="inline"
-          selectedKeys={[location.pathname]}
+          selectedKeys={[selectedKey]}
           items={menuItems}
           onClick={({ key }) => navigate(key)}
           style={{ borderRight: 0 }}
@@ -149,7 +154,7 @@ export default function MainLayout() {
           </Dropdown>
         </Header>
 
-        <Content style={{ margin: 24 }}>
+        <Content className="app-content">
           <Outlet />
         </Content>
       </Layout>

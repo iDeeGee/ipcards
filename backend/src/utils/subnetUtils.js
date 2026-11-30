@@ -8,45 +8,103 @@ import ipaddr from 'ipaddr.js';
  */
 export function parseSubnet(ipStr, maskStr) {
   if (!ipStr || !maskStr) return null;
-  
-  try {
-    const ip = ipaddr.parse(ipStr);
-    if (ip.kind() !== 'ipv4') return null; 
 
+  try {
+    const ip = ipaddr.parse(String(ipStr).trim());
+    if (ip.kind() !== 'ipv4') return null;
+
+    const mask = String(maskStr).trim();
     let prefixLen;
-    let mask;
-    
-    if (maskStr.includes('.')) {
-      // mask xxx.xxx.xxx.x
-      mask = ipaddr.parse(maskStr);
-      prefixLen = mask.prefixLengthFromSubnetMask();
+
+    if (/^\d+$/.test(mask)) {
+      // Маска в виде префикса: 24
+      prefixLen = parseInt(mask, 10);
     } else {
-      // mask prefix /xx
-      prefixLen = parseInt(maskStr, 10);
-      mask = ipaddr.subnetMaskFromPrefixLength(prefixLen);
+      // Маска в виде 255.255.255.0
+      const maskIp = ipaddr.parse(mask);
+      if (maskIp.kind() !== 'ipv4') return null;
+      prefixLen = maskIp.prefixLengthFromSubnetMask();
     }
 
-    if (prefixLen === null || isNaN(prefixLen) || prefixLen < 0 || prefixLen > 32) {
+    if (!Number.isInteger(prefixLen) || prefixLen < 0 || prefixLen > 32) {
       return null;
     }
 
-    // calc network addr
-    const ipBytes = ip.toByteArray();
-    const maskBytes = mask.toByteArray();
-    const networkBytes = ipBytes.map((byte, i) => byte & maskBytes[i]);
+    // Нормализуем адрес до сетевого (ipaddr.parseCIDR оставляет исходный IP).
+    const maskBytes = ipaddr.IPv4.subnetMaskFromPrefixLength(prefixLen).toByteArray();
+    const networkBytes = ip.toByteArray().map((byte, index) => byte & maskBytes[index]);
     const network = ipaddr.fromByteArray(networkBytes).toString();
-    
-    const totalIps = Math.pow(2, 32 - prefixLen);
-    
+
     return {
-      network: network,
+      network,
       prefix: prefixLen,
-      totalIps: totalIps,
+      totalIps: Math.pow(2, 32 - prefixLen),
     };
   } catch (error) {
     console.error('parseSubnet error:', error);
     return null;
   }
+}
+
+/**
+ * IPv4 в целое число.
+ * @param {string} ipStr
+ * @returns {number|null}
+ */
+export function ipToInt(ipStr) {
+  if (!ipStr || typeof ipStr !== 'string') return null;
+  const parts = ipStr.trim().split('.').map(Number);
+  if (parts.length !== 4 || parts.some((part) => !Number.isInteger(part) || part < 0 || part > 255)) {
+    return null;
+  }
+  return ((parts[0] * 256 + parts[1]) * 256 + parts[2]) * 256 + parts[3];
+}
+
+/**
+ * Целое число в IPv4.
+ * @param {number} value
+ * @returns {string}
+ */
+export function intToIp(value) {
+  const num = value >>> 0;
+  return [
+    (num >>> 24) & 255,
+    (num >>> 16) & 255,
+    (num >>> 8) & 255,
+    num & 255,
+  ].join('.');
+}
+
+/**
+ * Перебирает IP-адреса диапазона [start, end] включительно.
+ * @param {string} start
+ * @param {string} end
+ * @param {(ip: string, int: number) => void} callback
+ * @returns {number} количество обработанных адресов
+ */
+export function forEachIpInRange(start, end, callback) {
+  const startInt = ipToInt(start);
+  const endInt = ipToInt(end);
+  if (startInt === null || endInt === null || endInt < startInt) return 0;
+
+  let count = 0;
+  for (let value = startInt; value <= endInt; value++) {
+    if (callback(intToIp(value), value) === false) break;
+    count++;
+  }
+  return count;
+}
+
+/**
+ * Проверяет, входит ли IP в подсеть.
+ * @param {string} ip
+ * @param {string} network
+ * @param {number} prefix
+ * @returns {boolean}
+ */
+export function isIpInSubnet(ip, network, prefix) {
+  const subnetInfo = parseSubnet(ip, String(prefix));
+  return Boolean(subnetInfo && subnetInfo.network === network && subnetInfo.prefix === prefix);
 }
 
 /**

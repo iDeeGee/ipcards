@@ -11,11 +11,11 @@ const PORT_STATUS_OPTIONS = [
   { value: 'trunk', label: 'Trunk' },
 ];
 
-export default function SwitchFields() {
+export default function SwitchFields({ title = '🔌 Порты коммутатора' }) {
   return (
-    <>
+    <div className="card-form-column">
       <Divider orientation="left" plain>
-        <Text strong>🔌 Порты коммутатора</Text>
+        <Text strong>{title}</Text>
       </Divider>
 
       <Form.List name="ports">
@@ -95,6 +95,6 @@ export default function SwitchFields() {
           </>
         )}
       </Form.List>
-    </>
+    </div>
   );
 }

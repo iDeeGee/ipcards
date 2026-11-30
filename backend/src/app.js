@@ -7,6 +7,7 @@ import jwt from '@fastify/jwt';
 import dotenv from 'dotenv';
 import { testConnection } from './config/database.js';
 import { startAutoBackup } from './services/backupService.js';
+import { startAuditCleanup } from './services/auditService.js';
 //routes
 import authRoutes from './routes/authRoutes.js';
 import userRoutes from './routes/userRoutes.js';
@@ -78,7 +79,8 @@ const start = async () => {
     await initPlugins();
     await initRoutes();
     
-    startAutoBackup();
+    await startAutoBackup();
+    await startAuditCleanup();
 
     const port = Number(process.env.PORT) || 3001;
     const host = '0.0.0.0';

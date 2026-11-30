@@ -52,3 +52,159 @@ body {
   font-size: 48px;
   color: #1677ff;
 }
+
+/* ===== Общие адаптивные блоки ===== */
+.app-content {
+  margin: 24px;
+  min-width: 0;
+}
+
+.page-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.centered-block {
+  display: flex;
+  justify-content: center;
+  padding: 64px 16px;
+}
+
+/* ===== Форма карточки ===== */
+.card-form-section-title {
+  font-weight: 600;
+  font-size: 15px;
+  color: rgba(0, 0, 0, 0.88);
+  padding-bottom: 8px;
+  margin-bottom: 12px;
+  border-bottom: 1px solid #f0f0f0;
+}
+
+.card-form-column {
+  display: flex;
+  flex-direction: column;
+}
+
+.card-form-column > .ant-form-item:last-child {
+  margin-bottom: 12px;
+}
+
+.repeat-card {
+  margin-bottom: 10px;
+  background: #fafafa;
+}
+
+/* ===== Палитра цветов 4×5 ===== */
+.color-picker__grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  max-width: 200px;
+  margin-bottom: 12px;
+}
+
+.color-picker__swatch {
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  border-radius: 8px;
+  border: 1px solid #d9d9d9;
+  cursor: pointer;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+  padding: 0;
+}
+
+.color-picker__swatch:hover {
+  transform: scale(1.08);
+}
+
+.color-picker__swatch.is-selected {
+  border: 3px solid #1677ff;
+  box-shadow: 0 0 0 2px rgba(22, 119, 255, 0.2);
+}
+
+.color-picker__custom {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.color-picker__preview {
+  display: inline-block;
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  border: 1px solid #d9d9d9;
+}
+
+.color-picker__clear {
+  border: none;
+  background: none;
+  color: #1677ff;
+  cursor: pointer;
+  padding: 0;
+  font-size: 12px;
+}
+
+/* ===== Таблица: настройка колонок ===== */
+.column-settings {
+  min-width: 220px;
+}
+
+.column-settings__item {
+  padding: 2px 0;
+}
+
+/* ===== Списки IP ===== */
+.ip-list {
+  max-height: 420px;
+  overflow-y: auto;
+  border: 1px solid #f0f0f0;
+  border-radius: 6px;
+  padding: 12px;
+}
+
+.ip-tag {
+  font-family: monospace;
+  font-size: 13px;
+  padding: 4px 10px;
+  margin: 2px;
+}
+
+/* ===== Мобильная адаптация ===== */
+@media (max-width: 768px) {
+  .app-content {
+    margin: 12px;
+  }
+
+  .page-header {
+    align-items: flex-start;
+  }
+
+  .page-header .ant-typography {
+    font-size: 20px;
+  }
+
+  .color-picker__grid {
+    max-width: 100%;
+    grid-template-columns: repeat(4, minmax(40px, 1fr));
+  }
+
+  .color-picker__swatch {
+    aspect-ratio: auto;
+    height: 40px;
+  }
+}
+
+@media (max-width: 480px) {
+  .app-content {
+    margin: 8px;
+  }
+
+  .ant-card-body {
+    padding: 12px;
+  }
+}

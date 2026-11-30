@@ -1,9 +1,11 @@
 import { db } from '../config/database.js';
-import { cards, auditLogs } from '../models/schema.js';
-import { eq, and, like } from 'drizzle-orm';
+import { cards, auditLogs, cardTags, tags } from '../models/schema.js';
+import { eq, and, like, inArray } from 'drizzle-orm';
 import ExcelJS from 'exceljs';
 import { parse } from 'csv-parse/sync';
 import { checkIpDuplicate } from '../utils/ipUtils.js';
+import { buildCardsPdf } from '../utils/pdfExport.js';
+import { CARD_TYPES, sanitizeCustomFields } from '../utils/cardPayload.js';
 
 
 // GET /api/cards/export
@@ -32,9 +34,34 @@ export async function exportCards(request, reply) {
       return data;
     }
 
+    if (format === 'pdf') {
+      // Для PDF нужны теги — подгружаем одним запросом.
+      if (data.length > 0) {
+        const ids = data.map((card) => card.id);
+        const links = await db.select().from(cardTags).where(inArray(cardTags.cardId, ids));
+        const tagIds = [...new Set(links.map((link) => link.tagId))];
+        const allTags = tagIds.length > 0
+          ? await db.select().from(tags).where(inArray(tags.id, tagIds))
+          : [];
+        const tagMap = new Map(allTags.map((tag) => [tag.id, tag]));
+
+        for (const card of data) {
+          card.tags = links
+            .filter((link) => link.cardId === card.id)
+            .map((link) => tagMap.get(link.tagId))
+            .filter(Boolean);
+        }
+      }
+
+      const buffer = await buildCardsPdf(data);
+      reply.header('Content-Type', 'application/pdf');
+      reply.header('Content-Disposition', 'attachment; filename="ipcards_export.pdf"');
+      return buffer;
+    }
+
     if (format === 'csv') {
       const csvRows = [
-        ['ID', 'Тип', 'IP', 'Маска', 'MAC', 'DNS Имя', 'Отдел', 'Местоположение', 'Комментарий', 'Цвет', 'Избранное']
+        ['ID', 'Тип', 'IP', 'Маска', 'MAC', 'Имя устройства', 'Отдел', 'Местоположение', 'Комментарий', 'Цвет', 'Избранное']
       ];
       for (const card of data) {
         csvRows.push([
@@ -68,7 +95,7 @@ export async function exportCards(request, reply) {
         { header: 'IP', key: 'ip', width: 15 },
         { header: 'Маска', key: 'mask', width: 15 },
         { header: 'MAC', key: 'mac', width: 20 },
-        { header: 'DNS Имя', key: 'dnsName', width: 25 },
+        { header: 'Имя устройства', key: 'dnsName', width: 25 },
         { header: 'Отдел', key: 'department', width: 20 },
         { header: 'Местоположение', key: 'location', width: 25 },
         { header: 'Комментарий', key: 'comment', width: 40 },
@@ -110,9 +137,11 @@ export async function importCards(request, reply) {
 
     // processing 1 rec
     const processItem = async (item, rowNum) => {
-      if (!item.type || !['basic', 'dhcp', 'ap', 'switch', 'sip', 'crossbox'].includes(item.type)) {
+      const type = (item.type || 'basic').toLowerCase();
+      if (!CARD_TYPES.includes(type)) {
         return { success: false, error: 'Неверный тип карточки' };
       }
+      item.type = type;
       
       // check dup ip
       if (item.ip) {
@@ -141,6 +170,7 @@ export async function importCards(request, reply) {
           location: item.location || null,
           comment: item.comment || null,
           color: item.color || null,
+          customFields: Array.isArray(item.customFields) ? sanitizeCustomFields(item.customFields) : null,
           isFavorite: item.isFavorite === true || item.isFavorite === 'Да' || item.isFavorite === 'true',
           createdBy: request.user.id,
         });
@@ -192,7 +222,7 @@ export async function importCards(request, reply) {
           ip: row['IP'] || row['ip'] || null,
           mask: row['Маска'] || row['mask'] || null,
           mac: row['MAC'] || row['mac'] || null,
-          dnsName: row['DNS Имя'] || row['dnsName'] || null,
+          dnsName: row['Имя устройства'] || row['DNS Имя'] || row['dnsName'] || null,
           department: row['Отдел'] || row['department'] || null,
           location: row['Местоположение'] || row['location'] || null,
           comment: row['Комментарий'] || row['comment'] || null,

@@ -66,7 +66,7 @@ TODO.md                      список задач от заказчика (в
 - Подключение (dev/хост): `localhost:5433`, БД `ipcards`, user `ipcards_user`.
   В докере: `postgres:5432`.
 - Таблицы: `users`, `cards`, `card_dhcp_ranges`, `card_ap_ssids`, `card_ports`, `card_sip_lines`, `tags`, `card_tags`, `audit_logs`, `card_history`.
-- Enum `card_type`: `basic, dhcp, ap, switch, sip, crossbox` (новый тип потребует `ALTER TYPE`).
+- Enum `card_type`: `basic, dhcp, dhcp_range, ap, switch, sip, crossbox` (тип `dhcp_range` добавлен).
 - **Миграций нет**: в `backend/drizzle` только snapshot'ы, таблицы создавались вручную/через push.
   `drizzle.__drizzle_migrations` отсутствует. Изменения схемы применять SQL-ом вручную
   (`docker exec -i ipcards-postgres psql -U ipcards_user -d ipcards ...`) и синхронно править `schema.js`.
@@ -76,15 +76,19 @@ TODO.md                      список задач от заказчика (в
   В проде бэкапы пишутся в volume `ipcards_backups_data` -> `/app/backups`.
 
 ### Таблица `cards` (колонки)
-`id, type, ip, mask, mac, secondary_ips(jsonb), excluded_ips(jsonb), dns_name, department, location, comment, color, is_favorite, created_by, created_at, updated_at`
+`id, type, ip, mask, mac, secondary_ips(jsonb), excluded_ips(jsonb), dns_name, department, location, comment, color, is_favorite, custom_fields(jsonb), created_by, created_at, updated_at`
 
 ### Другие таблицы
-- `card_dhcp_ranges`: `card_id, ip_start, ip_end, mask` (нет gateway/dns/lease_time — для нового типа «DHCP-диапазон» потребуется расширение).
+- `card_dhcp_ranges`: `card_id, ip_start, ip_end, mask, gateway, dns_server, lease_time`.
 - `card_ap_ssids`: `card_id, ssid, encryption, frequency, password, vlan`.
-- `card_ports`: `card_id, port_number, ip, mac, comment, linked_card_id` (нет vlan/status/description!).
-- `card_sip_lines`: `card_id, lines_count` (нет server/port/extension/codec/status!).
+- `card_ports`: `card_id, port_number, ip, mac, comment, linked_card_id, vlan, status, description`.
+- `card_sip_lines`: `card_id, lines_count, sip_server, sip_port, extension, registration_status`.
 - `audit_logs`: `user_id, action, entity_type, entity_id, old_value, new_value, created_at`.
 - `card_history`: `card_id, user_id, changed_fields, old_values, new_values, created_at`.
+- `settings`: ключ-значение для расписаний бэкапов и автоочистки аудита.
+
+Схема обновлена через `backend/src/db/upgrade.sql` (идемпотентный SQL) и `backend/drizzle/0003_features.sql`
+(+ snapshot); файлы применяются также при restore бэкапа.
 
 ## 5. API (все под JWT, prefix `/api`)
 
@@ -93,12 +97,16 @@ TODO.md                      список задач от заказчика (в
 - `GET /cards` (`page, limit, department, location, type, favorite, search, tagIds[]`);
   `POST /cards`, `GET /cards/:id`, `PUT /cards/:id`, `DELETE /cards/:id`,
   `POST /cards/:id/copy`, `POST /cards/:id/favorite`, `GET /cards/:id/history`,
-  `GET /cards/colors/palette`, `GET /cards/export?format=json|csv|xlsx`, `POST /cards/import`
+  `GET /cards/colors/palette`, `GET /cards/export?format=json|csv|xlsx|pdf`, `POST /cards/import`
 - `GET/POST /tags`, `PUT/DELETE /tags/:id`
-- `GET /subnets/summary`, `GET /subnets/:network/:prefix/free-ips`
+- `GET /subnets/summary`, `GET /subnets/:network/:prefix/free-ips`,
+  `GET /subnets/:network/:prefix/occupied-ips`
 - `GET /templates/csv|json`
-- `GET /audit-logs` — admin
-- `GET /backups`, `POST /backups`, `GET /backups/:filename/download`, `DELETE /backups/:filename` — admin
+- `GET /audit-logs`, `DELETE /audit-logs?all=true|olderThanDays=n`,
+  `GET/PUT /audit-logs/retention` — admin
+- `GET /backups`, `POST /backups`, `GET /backups/:filename/download`,
+  `DELETE /backups/:filename`, `POST /backups/:filename/restore`,
+  `GET/PUT /backups/schedule` — admin
 
 Ответ списка: `{ data: [...], pagination: { page, limit, total, totalPages } }`.
 Карточка в detail: к `cards` добавляются `tags`, и по типу `dhcpRanges` / `apSsids` / `ports` / `sipLines`.
@@ -116,7 +124,12 @@ TODO.md                      список задач от заказчика (в
 - в antd 6 `Space` использует `orientation` вместо `direction` (в проекте встречается и старое — не ломает, но deprecated);
 - `Spin` в antd 6: `description` вместо `tip` (в проекте местами `tip` — не отображается).
 
-## 7. КРИТИЧНЫЕ расхождения фронт↔бэк (главные источники багов)
+## 7. Расхождения фронт↔бэк (ИСПРАВЛЕНЫ в текущей ветке)
+
+Ранее перечисленные ниже проблемы устранены: контракты вложенных данных унифицированы
+(`cardPayload.js`), DHCP-диапазоны учитываются в занятых/free IP, состояние списка карточек
+сохраняется в `localStorage` (`ipcards.cardsView.v1`), pageSize = 100. Описание оставлено
+для истории.
 
 1. **DHCP**: форма шлёт `dhcpRangeStart/dhcpRangeEnd/dhcpSubnetMask/dhcpGateway/dhcpDns/dhcpLeaseTime`,
    а бэкенд ждёт `dhcpRanges: [{ipStart, ipEnd, mask}]`. Итог: диапазоны **не сохраняются**, карточка DHCP-сервера фактически теряет параметры. Таблица `card_dhcp_ranges` пустая.
@@ -132,7 +145,11 @@ TODO.md                      список задач от заказчика (в
 9. Состояние фильтров/пагинации HomePage не сохраняется (локальный state, нет URL-параметров) — TODO «Исправить 2».
 10. `HomePage` pageSize по умолчанию 20 — TODO требует 100.
 
-## 8. TODO заказчика (TODO.md) — карта задач
+## 8. TODO заказчика (TODO.md) — ВСЁ ВЫПОЛНЕНО
+
+Статус по пунктам из раздела ниже: формы/поля/тип/адаптивность/100 строк/фильтры/SIP — готово;
+занятые IP, расписание бэкапов, restore + инструкция, очистка и автоочистка аудита, PDF — готово.
+Проверено сборкой фронтенда и API-тестами на временном бэкенде `:3002`.
 
 Внести изменения:
 0. Переделать разметку формы карточки: 2 колонки (базовые поля в столбик / параметры типа в столбик), палитра цветов матрицей 4×5.

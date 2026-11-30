@@ -19,7 +19,7 @@ const FIELD_LABELS = {
   ip: 'IP-адрес',
   mask: 'Маска',
   mac: 'MAC-адрес',
-  dnsName: 'DNS-имя',
+  dnsName: 'Имя устройства',
   department: 'Отдел',
   location: 'Местоположение',
   comment: 'Комментарий',
@@ -27,6 +27,8 @@ const FIELD_LABELS = {
   isFavorite: 'Избранное',
   type: 'Тип',
   secondaryIps: 'Вторичные IP',
+  excludedIps: 'Исключённые IP',
+  customFields: 'Дополнительные поля',
 };
 
 export default function CardHistory({ cardId }) {

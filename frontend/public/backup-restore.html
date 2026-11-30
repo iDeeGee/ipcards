@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>IPcards — восстановление резервной копии</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --primary: #1677ff;
+      --text: #1f1f1f;
+      --muted: #595959;
+      --border: #e5e7eb;
+      --bg: #f5f7fa;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 24px 16px 64px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Ubuntu, sans-serif;
+      color: var(--text);
+      background: var(--bg);
+      line-height: 1.65;
+    }
+    main {
+      max-width: 900px;
+      margin: 0 auto;
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 32px;
+      box-shadow: 0 6px 24px rgba(0, 0, 0, 0.05);
+    }
+    h1 { margin: 0 0 8px; font-size: 28px; }
+    h2 { margin: 32px 0 12px; font-size: 20px; }
+    h3 { margin: 20px 0 8px; font-size: 16px; }
+    p, li { color: var(--text); }
+    .lead { color: var(--muted); margin-top: 0; }
+    code, pre {
+      font-family: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+      font-size: 13px;
+    }
+    code {
+      background: #f0f2f5;
+      padding: 1px 5px;
+      border-radius: 4px;
+    }
+    pre {
+      background: #111827;
+      color: #e5e7eb;
+      padding: 14px 16px;
+      border-radius: 8px;
+      overflow-x: auto;
+      line-height: 1.5;
+    }
+    pre code { background: none; padding: 0; color: inherit; }
+    .note, .warn {
+      border-radius: 8px;
+      padding: 12px 16px;
+      margin: 16px 0;
+      border-left: 4px solid;
+    }
+    .note { background: #e6f4ff; border-color: var(--primary); }
+    .warn { background: #fff7e6; border-color: #fa8c16; }
+    ol, ul { padding-left: 22px; }
+    a { color: var(--primary); }
+    @media (max-width: 600px) {
+      main { padding: 20px 16px; }
+      h1 { font-size: 22px; }
+      pre { font-size: 12px; }
+    }
+  </style>
+</head>
+<body>
+<main>
+  <h1>Восстановление резервной копии IPcards</h1>
+  <p class="lead">
+    Документ описывает два способа восстановления: через веб-интерфейс и вручную на сервере
+    из файла дампа. Перед любым восстановлением создайте свежую резервную копию текущей базы.
+  </p>
+
+  <div class="warn">
+    <strong>Важно.</strong> Восстановление полностью заменяет текущую базу данных.
+    Все карточки, пользователи, теги и журнал аудита, созданные после выбранного бэкапа,
+    будут потеряны. Перед восстановлением автоматически создаётся страховочная копия.
+  </div>
+
+  <h2>Способ 1. Восстановление через браузер</h2>
+  <ol>
+    <li>Войдите в IPcards под администратором.</li>
+    <li>Откройте раздел <strong>«Бэкапы»</strong>.</li>
+    <li>Найдите нужный файл в таблице и нажмите кнопку восстановления (иконка облака со стрелкой).</li>
+    <li>Подтвердите действие. Дождитесь сообщения об успешном восстановлении.</li>
+    <li>Обновите страницу. Перед восстановлением система сама создаст страховочную копию,
+        а после — применит недостающие обновления схемы.</li>
+  </ol>
+  <p>
+    Этот способ рекомендуется: он не требует доступа к консоли сервера и сам создаёт
+    страховочную копию текущего состояния.
+  </p>
+
+  <h2>Способ 2. Вручную на сервере из файла</h2>
+  <p>
+    Используйте этот способ, если веб-интерфейс недоступен или нужно восстановить базу
+    на другом сервере. Команды выполняются из каталога проекта, где лежит
+    <code>docker-compose.prod.yml</code>.
+  </p>
+
+  <h3>1. Загрузите переменные окружения</h3>
+  <pre><code>cd /путь/к/ipcards
+set -a
+. ./.env.production
+set +a</code></pre>
+
+  <h3>2. Посмотрите список бэкапов</h3>
+  <p>Файлы лежат в томе <code>backups_data</code>, подключённом к контейнеру backend как <code>/app/backups</code>.</p>
+  <pre><code>docker exec ipcards-backend ls -la /app/backups</code></pre>
+
+  <h3>3. Скопируйте файл бэкапа на хост</h3>
+  <pre><code>docker cp ipcards-backend:/app/backups/ipcards_backup_2026-01-01T02-00-00-000Z.sql ./restore.sql</code></pre>
+
+  <h3>4. Создайте страховочную копию текущей базы</h3>
+  <pre><code>docker exec ipcards-backend sh -c \
+  'PGPASSWORD="$DB_PASSWORD" pg_dump -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" -d "$DB_NAME" -F p -f /app/backups/before_restore.sql'</code></pre>
+
+  <h3>5. Остановите backend, чтобы исключить запись в базу</h3>
+  <pre><code>docker compose -f docker-compose.prod.yml stop backend</code></pre>
+
+  <h3>6. Очистите схему и восстановите дамп</h3>
+  <pre><code>docker exec ipcards-postgres psql -U "$DB_USER" -d "$DB_NAME" \
+  -c "DROP SCHEMA public CASCADE; CREATE SCHEMA public;"
+
+docker exec -i ipcards-postgres psql -U "$DB_USER" -d "$DB_NAME" \
+  -v ON_ERROR_STOP=1 &lt; ./restore.sql</code></pre>
+
+  <h3>7. Примените обновления схемы</h3>
+  <p>Старый дамп может не содержать новых полей и таблиц. Идемпотентный скрипт добавит их:</p>
+  <pre><code>docker exec -i ipcards-postgres psql -U "$DB_USER" -d "$DB_NAME" \
+  -v ON_ERROR_STOP=1 &lt; ./backend/src/db/upgrade.sql</code></pre>
+
+  <h3>8. Запустите backend и проверьте работу</h3>
+  <pre><code>docker compose -f docker-compose.prod.yml start backend
+docker compose -f docker-compose.prod.yml ps
+curl -fsS http://localhost:9988/health</code></pre>
+  <p>Откройте IPcards в браузере и убедитесь, что карточки и пользователи на месте.</p>
+
+  <h2>Полезные команды</h2>
+  <h3>Где хранятся файлы бэкапов</h3>
+  <pre><code># список файлов внутри контейнера
+docker exec ipcards-backend ls -la /app/backups
+
+# копирование конкретного файла с сервера
+docker cp ipcards-backend:/app/backups/ipcards_backup_XXXX.sql ./</code></pre>
+
+  <h3>Ручное создание дампа</h3>
+  <pre><code>docker exec ipcards-backend sh -c \
+  'PGPASSWORD="$DB_PASSWORD" pg_dump -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" -d "$DB_NAME" -F p -f /app/backups/manual_$(date +%Y-%m-%d_%H-%M).sql'</code></pre>
+
+  <h3>Проверка статуса контейнеров</h3>
+  <pre><code>docker compose -f docker-compose.prod.yml ps
+docker logs --tail 100 ipcards-backend</code></pre>
+
+  <div class="note">
+    <strong>Совет.</strong> Расписание автоматических бэкапов настраивается в разделе
+    «Бэкапы». По умолчанию используется cron-выражение <code>0 2 * * *</code>
+    (ежедневно в 02:00). Хранятся последние 10 копий.
+  </div>
+</main>
+</body>
+</html>
