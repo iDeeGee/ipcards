@@ -29,6 +29,13 @@
       "when": 1796039655341,
       "tag": "0003_features",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796047888208,
+      "tag": "0004_tag_colors",
+      "breakpoints": true
     }
   ]
 }

@@ -31,3 +31,14 @@ CREATE TABLE IF NOT EXISTS settings (
   value jsonb NOT NULL,
   updated_at timestamp NOT NULL DEFAULT now()
 );
+
+-- Цвета тегов (палитра antd)
+ALTER TABLE tags ADD COLUMN IF NOT EXISTS color varchar(20);
+
+-- Existing tags get a deterministic color so they are visually distinguishable.
+UPDATE tags
+SET color = (ARRAY[
+  'red', 'volcano', 'orange', 'gold', 'green', 'cyan',
+  'blue', 'geekblue', 'purple', 'magenta', 'pink', 'lime'
+])[(id % 12) + 1]
+WHERE color IS NULL;

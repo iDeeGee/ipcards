@@ -6,13 +6,15 @@ export const tagService = {
     return data;
   },
 
-  create: async (name) => {
-    const { data } = await api.post('/tags', { name });
+  create: async (payload) => {
+    const body = typeof payload === 'string' ? { name: payload } : payload;
+    const { data } = await api.post('/tags', body);
     return data;
   },
 
-  update: async (id, name) => {
-    const { data } = await api.put(`/tags/${id}`, { name });
+  update: async (id, payload) => {
+    const body = typeof payload === 'string' ? { name: payload } : payload;
+    const { data } = await api.put(`/tags/${id}`, body);
     return data;
   },
 

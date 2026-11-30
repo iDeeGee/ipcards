@@ -1,5 +1,6 @@
-import { Form, Input, Select } from 'antd';
+import { Form, Input, Select, Tag } from 'antd';
 import { validateIPv4, validateMAC, validateMask } from '../../../utils/validators';
+import { getTagColor } from '../../../utils/tagColors';
 import ColorPickerField from './ColorPickerField';
 
 // Типы без собственных сетевых полей.
@@ -59,7 +60,10 @@ export default function BasicFields({ tags = [], cardType = 'basic' }) {
           mode="multiple"
           placeholder="Выберите теги"
           allowClear
-          options={tags.map((tag) => ({ value: tag.id, label: tag.name }))}
+          options={tags.map((tag) => ({
+            value: tag.id,
+            label: <Tag color={getTagColor(tag)}>{tag.name}</Tag>,
+          }))}
         />
       </Form.Item>
 

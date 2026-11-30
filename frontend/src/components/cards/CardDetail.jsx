@@ -10,6 +10,7 @@ import {
 } from '@ant-design/icons';
 import { cardService } from '../../services/cardService';
 import CardHistory from './CardHistory';
+import { getTagColor } from '../../utils/tagColors';
 
 const { Title, Text } = Typography;
 
@@ -236,7 +237,7 @@ export default function CardDetail() {
             {card.tags && card.tags.length > 0 ? (
               <Space size={[0, 4]} wrap>
                 {card.tags.map((tag) => (
-                  <Tag key={tag.id} color="processing">{tag.name}</Tag>
+                  <Tag key={tag.id} color={getTagColor(tag)}>{tag.name}</Tag>
                 ))}
               </Space>
             ) : (

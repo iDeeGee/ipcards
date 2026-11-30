@@ -111,6 +111,7 @@ export const cardSipLines = pgTable('card_sip_lines', {
 export const tags = pgTable('tags', {
   id: serial('id').primaryKey(),
   name: varchar('name', { length: 100 }).notNull().unique(),
+  color: varchar('color', { length: 20 }),
   createdAt: timestamp('created_at').defaultNow().notNull(),
 });
 
