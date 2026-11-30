@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { useNavigate, useLocation, Outlet } from 'react-router-dom';
-import { Layout, Menu, Button, Typography, Avatar, Dropdown, Space } from 'antd';
+import {
+  Layout, Menu, Button, Typography, Avatar, Dropdown, Space, Drawer, Grid
+} from 'antd';
 import {
   HomeOutlined,
   ClusterOutlined,
@@ -12,6 +14,7 @@ import {
   UserOutlined,
   MenuFoldOutlined,
   MenuUnfoldOutlined,
+  MenuOutlined,
 } from '@ant-design/icons';
 import { useAuth } from '../../context/AuthContext';
 
@@ -20,8 +23,11 @@ const { Text } = Typography;
 
 export default function MainLayout() {
   const [collapsed, setCollapsed] = useState(false);
+  const [drawerOpen, setDrawerOpen] = useState(false);
   const navigate = useNavigate();
   const location = useLocation();
+  const screens = Grid.useBreakpoint();
+  const isMobile = !screens.lg;
   const { user, logout, isAdmin } = useAuth();
 
   const handleLogout = () => {
@@ -75,6 +81,21 @@ export default function MainLayout() {
   // Для страниц карточек подсвечиваем пункт «Карточки».
   const selectedKey = location.pathname.startsWith('/cards') ? '/' : location.pathname;
 
+  const handleNavigate = ({ key }) => {
+    navigate(key);
+    setDrawerOpen(false);
+  };
+
+  const menu = (
+    <Menu
+      mode="inline"
+      selectedKeys={[selectedKey]}
+      items={menuItems}
+      onClick={handleNavigate}
+      style={{ borderRight: 0 }}
+    />
+  );
+
   const userMenuDropdown = {
     items: [
       {
@@ -88,45 +109,36 @@ export default function MainLayout() {
 
   return (
     <Layout style={{ minHeight: '100vh' }}>
-      <Sider
-        collapsible
-        collapsed={collapsed}
-        onCollapse={setCollapsed}
-        breakpoint="lg"
-        collapsedWidth={0}
-        theme="light"
-        style={{
-          borderRight: '1px solid #f0f0f0',
-        }}
-      >
-        <div
-          style={{
-            height: 64,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            borderBottom: '1px solid #f0f0f0',
-          }}
+      {!isMobile && (
+        <Sider
+          collapsible
+          collapsed={collapsed}
+          trigger={null}
+          theme="light"
+          style={{ borderRight: '1px solid #f0f0f0' }}
         >
-          <Text strong style={{ fontSize: collapsed ? 16 : 20, color: '#1677ff' }}>
-            {collapsed ? 'IP' : 'IPcards'}
-          </Text>
-        </div>
-
-        <Menu
-          mode="inline"
-          selectedKeys={[selectedKey]}
-          items={menuItems}
-          onClick={({ key }) => navigate(key)}
-          style={{ borderRight: 0 }}
-        />
-      </Sider>
+          <div
+            style={{
+              height: 64,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              borderBottom: '1px solid #f0f0f0',
+            }}
+          >
+            <Text strong style={{ fontSize: collapsed ? 16 : 20, color: '#1677ff' }}>
+              {collapsed ? 'IP' : 'IPcards'}
+            </Text>
+          </div>
+          {menu}
+        </Sider>
+      )}
 
       <Layout>
         <Header
           style={{
             background: '#fff',
-            padding: '0 24px',
+            padding: isMobile ? '0 12px' : '0 24px',
             display: 'flex',
             justifyContent: 'space-between',
             alignItems: 'center',
@@ -135,8 +147,16 @@ export default function MainLayout() {
         >
           <Button
             type="text"
-            icon={collapsed ? <MenuUnfoldOutlined /> : <MenuFoldOutlined />}
-            onClick={() => setCollapsed(!collapsed)}
+            aria-label="Меню"
+            icon={
+              isMobile
+                ? <MenuOutlined />
+                : (collapsed ? <MenuUnfoldOutlined /> : <MenuFoldOutlined />)
+            }
+            onClick={() => {
+              if (isMobile) setDrawerOpen(true);
+              else setCollapsed((prev) => !prev);
+            }}
           />
 
           <Dropdown menu={userMenuDropdown} placement="bottomRight">
@@ -158,6 +178,17 @@ export default function MainLayout() {
           <Outlet />
         </Content>
       </Layout>
+
+      <Drawer
+        title="Меню"
+        placement="left"
+        width={240}
+        open={drawerOpen}
+        onClose={() => setDrawerOpen(false)}
+        styles={{ body: { padding: 0 } }}
+      >
+        {menu}
+      </Drawer>
     </Layout>
   );
 }
