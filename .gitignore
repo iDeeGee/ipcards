@@ -26,3 +26,4 @@ backups/
 *.sql
 *.dump
 .env.production
+TODO.md
