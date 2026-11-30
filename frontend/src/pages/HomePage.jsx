@@ -1,8 +1,9 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import {
   Card, Table, Button, Space, Input, Select, Tag, Tooltip,
-  message, Popconfirm, Typography, Row, Col, Switch, Popover,
+  message, Modal, Typography, Row, Col, Switch, Popover,
   Checkbox, Dropdown, Divider
 } from 'antd';
 import {
@@ -14,6 +15,7 @@ import {
 import { cardService } from '../services/cardService';
 import { tagService } from '../services/tagService';
 import ImportModal from '../components/cards/ImportModal';
+import { getTagColor } from '../utils/tagColors';
 
 const { Title, Text } = Typography;
 const { Search } = Input;
@@ -48,7 +50,7 @@ const DEFAULT_FILTERS = {
   favorite: false,
 };
 
-// Колонки, которыми можно управлять. Избранное и действия показываются всегда.
+// Колонки, которыми можно управлять. Избранное показывается всегда, действия — по клику на строку.
 const COLUMN_OPTIONS = [
   { key: 'color', label: 'Цвет' },
   { key: 'type', label: 'Тип' },
@@ -99,6 +101,8 @@ export default function HomePage() {
   );
 
   const [importModalOpen, setImportModalOpen] = useState(false);
+  const [rowMenu, setRowMenu] = useState(null);
+  const rowMenuRef = useRef(null);
 
   // Сохраняем состояние списка между переходами и перезагрузками.
   useEffect(() => {
@@ -121,6 +125,33 @@ export default function HomePage() {
     }, 250);
     return () => clearTimeout(timer);
   }, [pagination.current, pagination.pageSize, filters, search]);
+
+  // Закрываем меню строки по клику вне него, Esc, скроллу или изменению размера окна.
+  useEffect(() => {
+    if (!rowMenu) return undefined;
+
+    const handleOutside = (event) => {
+      if (rowMenuRef.current && !rowMenuRef.current.contains(event.target)) {
+        setRowMenu(null);
+      }
+    };
+    const handleKeydown = (event) => {
+      if (event.key === 'Escape') setRowMenu(null);
+    };
+    const handleClose = () => setRowMenu(null);
+
+    document.addEventListener('mousedown', handleOutside);
+    document.addEventListener('keydown', handleKeydown);
+    window.addEventListener('scroll', handleClose, true);
+    window.addEventListener('resize', handleClose);
+
+    return () => {
+      document.removeEventListener('mousedown', handleOutside);
+      document.removeEventListener('keydown', handleKeydown);
+      window.removeEventListener('scroll', handleClose, true);
+      window.removeEventListener('resize', handleClose);
+    };
+  }, [rowMenu]);
 
   const loadTags = async () => {
     try {
@@ -212,6 +243,34 @@ export default function HomePage() {
       loadCards();
     } catch (err) {
       message.error('Не удалось удалить карточку');
+    }
+  };
+
+  const handleRowClick = (record, event) => {
+    // Кнопка избранного и другие элементы управления не открывают меню.
+    if (event.target instanceof Element && event.target.closest('button, a')) return;
+
+    const menuWidth = 220;
+    const menuHeight = 210;
+    const x = Math.max(8, Math.min(event.clientX, window.innerWidth - menuWidth - 8));
+    const y = Math.max(8, Math.min(event.clientY, window.innerHeight - menuHeight - 8));
+    setRowMenu({ card: record, x, y });
+  };
+
+  const handleRowAction = (action, card) => {
+    setRowMenu(null);
+    if (action === 'view') navigate(`/cards/${card.id}`);
+    if (action === 'edit') navigate(`/cards/${card.id}/edit`);
+    if (action === 'copy') handleCopy(card.id);
+    if (action === 'delete') {
+      Modal.confirm({
+        title: 'Удалить карточку?',
+        description: `Карточка #${card.id} будет удалена безвозвратно.`,
+        okText: 'Удалить',
+        cancelText: 'Отмена',
+        okButtonProps: { danger: true },
+        onOk: () => handleDelete(card.id),
+      });
     }
   };
 
@@ -361,7 +420,7 @@ export default function HomePage() {
         cardTags && cardTags.length > 0 ? (
           <Space size={[0, 4]} wrap>
             {cardTags.map((tag) => (
-              <Tag key={tag.id} color="processing">{tag.name}</Tag>
+              <Tag key={tag.id} color={getTagColor(tag)}>{tag.name}</Tag>
             ))}
           </Space>
         ) : (
@@ -377,57 +436,9 @@ export default function HomePage() {
     },
   };
 
-  const actionsColumn = {
-    title: 'Действия',
-    key: 'actions',
-    width: 180,
-    fixed: 'right',
-    render: (_, record) => (
-      <Space size="small">
-        <Tooltip title="Просмотр">
-          <Button
-            type="text"
-            size="small"
-            icon={<EyeOutlined />}
-            onClick={() => navigate(`/cards/${record.id}`)}
-          />
-        </Tooltip>
-        <Tooltip title="Редактировать">
-          <Button
-            type="text"
-            size="small"
-            icon={<EditOutlined />}
-            onClick={() => navigate(`/cards/${record.id}/edit`)}
-          />
-        </Tooltip>
-        <Tooltip title="Копировать">
-          <Button
-            type="text"
-            size="small"
-            icon={<CopyOutlined />}
-            onClick={() => handleCopy(record.id)}
-          />
-        </Tooltip>
-        <Popconfirm
-          title="Удалить карточку?"
-          description="Это действие нельзя отменить"
-          onConfirm={() => handleDelete(record.id)}
-          okText="Удалить"
-          cancelText="Отмена"
-          okButtonProps={{ danger: true }}
-        >
-          <Tooltip title="Удалить">
-            <Button type="text" size="small" danger icon={<DeleteOutlined />} />
-          </Tooltip>
-        </Popconfirm>
-      </Space>
-    ),
-  };
-
   const columns = [
     favoriteColumn,
     ...visibleColumns.map((key) => dataColumns[key]).filter(Boolean),
-    actionsColumn,
   ];
 
   const columnSettings = (
@@ -554,7 +565,10 @@ export default function HomePage() {
                   style={{ width: '100%' }}
                   value={filters.tagIds}
                   onChange={(value) => handleFilterChange('tagIds', value)}
-                  options={tags.map((tag) => ({ value: tag.id, label: tag.name }))}
+                  options={tags.map((tag) => ({
+                    value: tag.id,
+                    label: <Tag color={getTagColor(tag)}>{tag.name}</Tag>,
+                  }))}
                   maxTagCount={2}
                 />
               </Col>
@@ -577,10 +591,12 @@ export default function HomePage() {
         </Card>
 
         <Table
+          className="cards-table"
           columns={columns}
           dataSource={cards}
           rowKey="id"
           loading={loading}
+          onRow={(record) => ({ onClick: (event) => handleRowClick(record, event) })}
           locale={{
             emptyText: (
               <div style={{ padding: '40px 0', textAlign: 'center' }}>
@@ -617,6 +633,53 @@ export default function HomePage() {
         onClose={() => setImportModalOpen(false)}
         onSuccess={loadCards}
       />
+
+      {rowMenu && createPortal(
+        <div
+          ref={rowMenuRef}
+          className="row-action-menu"
+          style={{ left: rowMenu.x, top: rowMenu.y }}
+          onClick={(event) => event.stopPropagation()}
+        >
+          <div className="row-action-menu__title">
+            Карточка #{rowMenu.card.id}
+          </div>
+          <Button
+            type="text"
+            block
+            icon={<EyeOutlined />}
+            onClick={() => handleRowAction('view', rowMenu.card)}
+          >
+            Просмотр
+          </Button>
+          <Button
+            type="text"
+            block
+            icon={<EditOutlined />}
+            onClick={() => handleRowAction('edit', rowMenu.card)}
+          >
+            Редактировать
+          </Button>
+          <Button
+            type="text"
+            block
+            icon={<CopyOutlined />}
+            onClick={() => handleRowAction('copy', rowMenu.card)}
+          >
+            Копировать
+          </Button>
+          <Button
+            type="text"
+            block
+            danger
+            icon={<DeleteOutlined />}
+            onClick={() => handleRowAction('delete', rowMenu.card)}
+          >
+            Удалить
+          </Button>
+        </div>,
+        document.body
+      )}
     </>
   );
 }
